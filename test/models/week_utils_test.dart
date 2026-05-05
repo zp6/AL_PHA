@@ -59,4 +59,36 @@ void main() {
       expect(weekBoardName(monday), 'Week of Mar 16');
     });
   });
+
+  group('chevron round-trip preserves UTC invariant (#73)', () {
+    // The "This week" button hides itself when
+    // _currentWeekStart == startOfWeek(DateTime.now()).
+    // startOfWeek always returns DateTime.utc(...). The Prev → Next
+    // round-trip in WeeklyViewScreen used to rebuild that value with
+    // the local-default DateTime(...) constructor, which compares
+    // unequal even when y/m/d match — so the button stayed enabled
+    // after the round-trip back to the current week.
+    test('local-default DateTime arithmetic loses isUtc=true', () {
+      final start = startOfWeek(DateTime.now());
+      // Pre-fix shape: local-default constructor.
+      final prev = DateTime(start.year, start.month, start.day - 7);
+      final back = DateTime(prev.year, prev.month, prev.day + 7);
+      expect(back == start, isFalse,
+          reason: 'pre-fix: round-trip returns to local DateTime, '
+              'which compares unequal to UTC startOfWeek even '
+              'when calendar fields match');
+    });
+
+    test('DateTime.utc arithmetic round-trips back to startOfWeek '
+        'exactly', () {
+      final start = startOfWeek(DateTime.now());
+      // Fix shape: UTC constructor.
+      final prev = DateTime.utc(start.year, start.month, start.day - 7);
+      final back = DateTime.utc(prev.year, prev.month, prev.day + 7);
+      expect(back, start,
+          reason: 'with UTC arithmetic the chevron round-trip lands '
+              'on the same UTC midnight, so the isCurrentWeek '
+              'equality check disables the button as expected');
+    });
+  });
 }

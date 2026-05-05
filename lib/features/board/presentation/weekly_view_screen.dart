@@ -82,12 +82,17 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
 
   void _goToPreviousWeek() {
     final m = _currentWeekStart;
-    _changeWeek(DateTime(m.year, m.month, m.day - 7));
+    // UTC constructor preserves the UTC-midnight invariant initState
+    // sets up via startOfWeek. Without it, Prev → Next round-trips
+    // back to local DateTime, which compares unequal to UTC even with
+    // matching y/m/d — so the "This week" button stays enabled after
+    // a round-trip back to the current week (#73).
+    _changeWeek(DateTime.utc(m.year, m.month, m.day - 7));
   }
 
   void _goToNextWeek() {
     final m = _currentWeekStart;
-    _changeWeek(DateTime(m.year, m.month, m.day + 7));
+    _changeWeek(DateTime.utc(m.year, m.month, m.day + 7));
   }
 
   void _goToToday() {
@@ -198,7 +203,11 @@ class _WeekPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final boardIdAsync = ref.watch(weeklyBoardProvider(weekStart));
 
+    // skipLoadingOnReload keeps the previous BoardGridBody mounted
+    // while the provider re-resolves (e.g. after sync invalidates
+    // the cache). Without it, post-sync re-eval flashes a spinner.
     return boardIdAsync.when(
+      skipLoadingOnReload: true,
       data: (boardId) =>
           BoardGridBody(key: ValueKey(boardId), boardId: boardId),
       loading: () => const Center(child: CircularProgressIndicator()),
