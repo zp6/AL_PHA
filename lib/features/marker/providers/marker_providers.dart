@@ -552,6 +552,19 @@ class MarkerActions {
 
     final allMarkers = await markerRepo.getByBoard(boardId);
     final allTasks = await taskRepo.getByBoard(boardId);
+    // A task is "done for the week" if any of its markers is x or <.
+    // _autoFillDoneEarly reconciles dots-after-x at the moment x is
+    // placed, but dots can appear AFTER an x exists (editor picker
+    // re-tick, sync pull, materializer) and there's no second pass
+    // to clean those up — pre-fix the catch-up would convert that
+    // stray dot to > and migrate a row the user already finished
+    // (#72).
+    final completedTaskIds = allMarkers
+        .where((m) =>
+            m.symbol == MarkerSymbol.x ||
+            m.symbol == MarkerSymbol.doneEarly)
+        .map((m) => m.taskId)
+        .toSet();
     final migratedTaskIds = <String>{};
     final taskDotPositions = <String, Set<int>>{};
 
@@ -570,6 +583,12 @@ class MarkerActions {
             m.symbol == MarkerSymbol.dot,
       );
       for (final marker in dotsInCol) {
+        // #72 guard: don't touch dots on rows that already have an
+        // x or < anywhere in the same week. Skipping the dot→>
+        // conversion here also keeps the task out of migratedTaskIds,
+        // so the migration-column write and next-week task-create
+        // paths below never fire for it either.
+        if (completedTaskIds.contains(marker.taskId)) continue;
         final task = allTasks
             .where((t) => t.id == marker.taskId)
             .firstOrNull;

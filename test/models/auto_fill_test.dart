@@ -861,6 +861,91 @@ void main() {
     });
   });
 
+  group('completed tasks are never migrated (#72)', () {
+    test('past-week task with x on Sat + stray dot on Sun: '
+        'autoFillMissedDays must NOT migrate the task', () async {
+      // Reproduces the SUS bug observed on 2026-05-05:
+      //   source row had x at pos 5 (Sat) and a stray dot at pos 6
+      //   (Sun) — the dot appeared after the x was placed (editor
+      //   picker re-tick / sync pull / etc., #72 enumerates the
+      //   possible paths). Pre-fix, the catch-up converted Sun's
+      //   dot to > and migrated the task forward despite the row
+      //   already being "done" for the week.
+      const lastBoardId = 'apr-27';
+      const newBoardId = 'may-04';
+      const taskId = 'sus';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+      await seedWeeklyBoard(
+        boardId: newBoardId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'Edit video about SUS',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+
+      // x on Sat (pos 5) — task is done for the week.
+      await seedMarker(
+        taskId: taskId,
+        columnId: lastColIds[5],
+        boardId: lastBoardId,
+        symbol: MarkerSymbol.x,
+      );
+      // Stray dot on Sun (pos 6) — appeared after the x. The exact
+      // path doesn't matter; what matters is the catch-up's reaction.
+      await seedMarker(
+        taskId: taskId,
+        columnId: lastColIds[6],
+        boardId: lastBoardId,
+        symbol: MarkerSymbol.dot,
+      );
+
+      final actions = container.read(markerActionsProvider);
+      await actions.autoFillMissedDays(boardId: lastBoardId);
+
+      final markerRepo = container.read(markerRepositoryProvider);
+
+      // 1. No new task should appear on next week's board.
+      final newTasks = await taskRepo.getByBoard(newBoardId);
+      expect(
+        newTasks.where((t) => t.title == 'Edit video about SUS'),
+        isEmpty,
+        reason: 'a row with x on it must NOT migrate to next week',
+      );
+
+      // 2. The Sat x must remain untouched.
+      final satMarker = await markerRepo.get(taskId, lastColIds[5]);
+      expect(satMarker?.symbol, MarkerSymbol.x);
+
+      // 3. The Sun dot must NOT have been converted to migratedForward.
+      //    Acceptable resolutions: stays as dot, OR _autoFillDoneEarly-
+      //    style backfill converts it to doneEarly. Either way, no >.
+      final sunMarker = await markerRepo.get(taskId, lastColIds[6]);
+      expect(
+        sunMarker?.symbol,
+        isNot(MarkerSymbol.migratedForward),
+        reason: 'completed-row guard must prevent the dot→> '
+            'conversion that triggers migration',
+      );
+
+      // 4. The migration column (>) must remain empty.
+      final migCol = await markerRepo.get(taskId, lastColIds[7]);
+      expect(migCol, isNull,
+          reason: 'a done row should not get a > on the migration column');
+    });
+  });
+
   group('migration column constraint', () {
     test('cycleMarker on > column toggles empty ↔ migratedForward', () async {
       const boardId = 'board-1';
