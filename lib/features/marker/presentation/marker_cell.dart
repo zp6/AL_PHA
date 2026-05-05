@@ -84,10 +84,17 @@ class MarkerCell extends ConsumerWidget {
 
     Widget child;
     if (showDerivedCheckmark) {
+      // Migration column reads as a quieter "summary" zone — match
+      // the muted gray that the other migration-column glyphs use
+      // (`>`, autorenew, calendar) instead of the day-cell ink
+      // green. Visual hierarchy stays consistent: bright color =
+      // action area (day cells), muted = summary area (> column).
       child = CustomPaint(
         size: const Size(16, 16),
         painter: _InkCheckPainter(
-          color: PlanyrTheme.markerColor(MarkerSymbol.x, brightness),
+          color: brightness == Brightness.dark
+              ? const Color(0xFFA09A94)
+              : const Color(0xFF6B6560),
         ),
       );
     } else if (isMigration && isEvent) {
