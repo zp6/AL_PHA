@@ -414,22 +414,29 @@ class MarkerActions {
     final markerSymbol =
         MarkerSymbol.defaultFor(isEvent: task.isEvent);
 
+    // #71: migrated tasks always land on the first day of the new
+    // week (pos 0), regardless of which day(s) the source had
+    // markers on. The source position is unreliable as a "scheduled
+    // day" hint anyway — the within-week carry-forward walks the
+    // dot day-by-day until the week boundary, so by Monday of the
+    // new week the source dot is typically pinned to Sunday. Users
+    // who want a day-of-week pattern should use a recurring task.
     if (dotPositions.isNotEmpty) {
       final targetColumns = await columnRepo.getByBoard(targetBoardId);
-      for (final targetCol in targetColumns) {
-        if (targetCol.type == ColumnType.date &&
-            dotPositions.contains(targetCol.position)) {
-          await markerRepo.set(
-            Marker(
-              id: _uuid.v4(),
-              taskId: newTaskId,
-              columnId: targetCol.id,
-              boardId: targetBoardId,
-              symbol: markerSymbol,
-              updatedAt: now,
-            ),
-          );
-        }
+      final firstDayCol = targetColumns
+          .where((c) => c.type == ColumnType.date && c.position == 0)
+          .firstOrNull;
+      if (firstDayCol != null) {
+        await markerRepo.set(
+          Marker(
+            id: _uuid.v4(),
+            taskId: newTaskId,
+            columnId: firstDayCol.id,
+            boardId: targetBoardId,
+            symbol: markerSymbol,
+            updatedAt: now,
+          ),
+        );
       }
     }
 
@@ -752,23 +759,26 @@ class MarkerActions {
 
       final markerSymbol =
           MarkerSymbol.defaultFor(isEvent: task.isEvent);
+      // #71: drop one dot at pos 0 (Mon) regardless of source
+      // position. Same rationale as _migrateTaskToNextWeek above —
+      // see that comment for why the source position is unreliable.
       final positions = taskDotPositions[taskId];
       if (positions != null && positions.isNotEmpty) {
         final targetColumns = await columnRepo.getByBoard(targetBoardId);
-        for (final targetCol in targetColumns) {
-          if (targetCol.type == ColumnType.date &&
-              positions.contains(targetCol.position)) {
-            await markerRepo.set(
-              Marker(
-                id: _uuid.v4(),
-                taskId: newTaskId,
-                columnId: targetCol.id,
-                boardId: targetBoardId,
-                symbol: markerSymbol,
-                updatedAt: now,
-              ),
-            );
-          }
+        final firstDayCol = targetColumns
+            .where((c) => c.type == ColumnType.date && c.position == 0)
+            .firstOrNull;
+        if (firstDayCol != null) {
+          await markerRepo.set(
+            Marker(
+              id: _uuid.v4(),
+              taskId: newTaskId,
+              columnId: firstDayCol.id,
+              boardId: targetBoardId,
+              symbol: markerSymbol,
+              updatedAt: now,
+            ),
+          );
         }
       }
     }

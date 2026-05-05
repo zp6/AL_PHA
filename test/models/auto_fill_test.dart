@@ -946,6 +946,195 @@ void main() {
     });
   });
 
+  group('migrated dot lands on first day of new week (#71)', () {
+    test('past-week task with single dot at pos 6 (Sun, end of week) '
+        'migrates to the new week with dot at pos 0 (Mon, start of '
+        'new week) — not pos 6', () async {
+      // Reproduces the test2 scenario observed on 2026-05-05:
+      //   the within-week carry-forward path walks an uncompleted
+      //   task's dot from its original day → next day → … → last day
+      //   of the week. By Monday of the new week, the source dot is
+      //   at pos 6 (Sun). Pre-fix, the migration step copied that
+      //   position verbatim onto the target board, so the user saw
+      //   their migrated task scheduled for Sunday of the new week
+      //   instead of Monday.
+      const lastBoardId = 'apr-27';
+      const newBoardId = 'may-04';
+      const taskId = 'test2';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+      final newColIds = await seedWeeklyBoard(
+        boardId: newBoardId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'test2',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+      // Seed the end-state of the carry-forward: a single dot at
+      // pos 6 (Sun). The within-week walk that produced this is
+      // covered by other tests; here we focus on what migration
+      // does with it.
+      await seedMarker(
+        taskId: taskId,
+        columnId: lastColIds[6],
+        boardId: lastBoardId,
+        symbol: MarkerSymbol.dot,
+      );
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: lastBoardId);
+
+      final markerRepo = container.read(markerRepositoryProvider);
+
+      // Migrated copy exists on next week's board.
+      final newTasks = await taskRepo.getByBoard(newBoardId);
+      final migrated = newTasks.firstWhere(
+        (t) => t.title == 'test2',
+        orElse: () => throw StateError(
+            'expected a migrated test2 on the new board'),
+      );
+
+      // The migrated copy's dot must be at pos 0 (Mon), not pos 6.
+      final mon = await markerRepo.get(migrated.id, newColIds[0]);
+      final sun = await markerRepo.get(migrated.id, newColIds[6]);
+      expect(mon?.symbol, MarkerSymbol.dot,
+          reason: 'migrated task should land on the first day '
+              "of the new week, not preserve last week's "
+              'rolled-forward end-of-week position');
+      expect(sun, isNull,
+          reason: 'no leftover marker on Sunday of the new week');
+    });
+
+    test('multi-day source schedule still produces ONE dot at pos 0 '
+        '(option-a semantic: collapse to first day, do not preserve '
+        'day-of-week pattern)', () async {
+      // Locks in the design choice from #71. If a user wants
+      // day-of-week patterns to survive across weeks, that's what
+      // recurring tasks are for — migration is for "you missed it,
+      // try again next week."
+      const lastBoardId = 'last-week';
+      const newBoardId = 'this-week';
+      const taskId = 'multi-day';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+      final newColIds = await seedWeeklyBoard(
+        boardId: newBoardId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'multi-day',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+      // Dots on Tue (1), Thu (3), Sat (5).
+      for (final pos in [1, 3, 5]) {
+        await seedMarker(
+          taskId: taskId,
+          columnId: lastColIds[pos],
+          boardId: lastBoardId,
+          symbol: MarkerSymbol.dot,
+        );
+      }
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: lastBoardId);
+
+      final newTasks = await taskRepo.getByBoard(newBoardId);
+      final migrated = newTasks.firstWhere((t) => t.title == 'multi-day');
+      final markerRepo = container.read(markerRepositoryProvider);
+
+      // Exactly one dot, at pos 0.
+      final mon = await markerRepo.get(migrated.id, newColIds[0]);
+      expect(mon?.symbol, MarkerSymbol.dot);
+      for (final pos in [1, 2, 3, 4, 5, 6]) {
+        final m = await markerRepo.get(migrated.id, newColIds[pos]);
+        expect(m, isNull,
+            reason: 'pos $pos should NOT have a marker — option-a '
+                'collapses every source position to one Mon dot');
+      }
+    });
+
+    test('manual > toggle on the migration column also lands on '
+        'pos 0 of the new week (#71 fix applies to both paths)',
+        () async {
+      // _migrateTaskToNextWeek is reached via cycleMarker on the >
+      // column; the user explicitly chose to carry the row forward.
+      // The same option-(a) rule applies — the migrated copy gets
+      // one dot at pos 0, regardless of source positions.
+      const lastBoardId = 'last-week';
+      const newBoardId = 'this-week';
+      const taskId = 'manual';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+      final newColIds = await seedWeeklyBoard(
+        boardId: newBoardId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'manual',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+      // Source has a dot at pos 4 (Fri); user explicitly toggles >.
+      await seedMarker(
+        taskId: taskId,
+        columnId: lastColIds[4],
+        boardId: lastBoardId,
+        symbol: MarkerSymbol.dot,
+      );
+
+      // Cycle the migration column (pos 7) — empty → >.
+      // This is the path that calls _migrateTaskToNextWeek.
+      await container.read(markerActionsProvider).cycleMarker(
+            boardId: lastBoardId,
+            taskId: taskId,
+            columnId: lastColIds[7],
+          );
+
+      final newTasks = await taskRepo.getByBoard(newBoardId);
+      final migrated = newTasks.firstWhere((t) => t.title == 'manual');
+      final markerRepo = container.read(markerRepositoryProvider);
+
+      final mon = await markerRepo.get(migrated.id, newColIds[0]);
+      final fri = await markerRepo.get(migrated.id, newColIds[4]);
+      expect(mon?.symbol, MarkerSymbol.dot,
+          reason: 'manual > toggle migration also lands on Mon');
+      expect(fri, isNull,
+          reason: 'source position (Fri) is not preserved');
+    });
+  });
+
   group('migration column constraint', () {
     test('cycleMarker on > column toggles empty ↔ migratedForward', () async {
       const boardId = 'board-1';
