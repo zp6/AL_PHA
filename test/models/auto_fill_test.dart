@@ -446,6 +446,16 @@ void main() {
 
       // Only test if today is not Monday (otherwise no past days)
       if (now.weekday > 1) {
+        // Real task row required — autoFillMissedDays defensively
+        // skips markers whose task isn't on the board (#42 fix).
+        final taskRepo = container.read(taskRepositoryProvider);
+        await taskRepo.create(Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'task-1',
+          position: 0,
+          createdAt: monday,
+        ));
         // Put a dot on Monday (position 0, which is in the past)
         await seedMarker(
           taskId: taskId,

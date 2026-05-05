@@ -20,7 +20,7 @@ AlPHA (Alastair Planner & Habit App) is a cross-platform productivity app implem
 ## Current Phase: Cloud Sync Complete
 
 All 8 redesign phases are complete, plus cloud sync and auth:
-- **Phase 1:** New Alastair Method symbols — dot (•), slash (/), x (✓), migratedForward (>), doneEarly (<), event (○)
+- **Phase 1:** New Alastair Method symbols — dot (•), slash (/), checkmark (✓; enum `MarkerSymbol.x`), migratedForward (>), doneEarly (<), event (○)
 - **Phase 2:** Fixed weekly columns (M T W T F S S >), removed templates and column management
 - **Phase 3:** Grid layout flip — day columns on left, task names on right
 - **Phase 4:** Auto-fill logic — < for done early, > for missed days
@@ -43,6 +43,7 @@ The app includes:
 - Auto-fill markers: < (done early) and > (missed days), with per-task migration
 - One-time events do not migrate to next week (only recurring events migrate)
 - Migration column as simple toggle (empty ↔ >) — completed tasks can also be migrated
+- Migration column shows a derived ✓ (checkmark) when every day-cell marker for the row is resolved (✓ or <) and no explicit `>` was placed — quick-reference summary of "done this week" (#58)
 - Recurring tasks show autorenew icon in migration column; recurring events show calendar icons; non-tappable (auto-migrate only)
 - Won't Do state — tasks can be marked "Won't Do" from the editor (terminal state, strikethrough, locked markers, blocked from migration, unsets > if set); can be reopened
 - Auto-save on dismiss — swiping down or tapping outside saves; explicit Cancel button to discard

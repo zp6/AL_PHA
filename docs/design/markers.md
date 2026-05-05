@@ -10,7 +10,7 @@ meaning, a specific ink color, and a specific rendering strategy.
 | (empty) | — | no status set | • |
 | • | dot | scheduled for this day | / |
 | / | slash | in progress | ✓ |
-| ✓ | x (check) | done | (empty) |
+| ✓ | checkmark | done | (empty) |
 | > | migrated forward | not completed; carried to next week | — (toggle only) |
 | < | done early | completed before its scheduled day | — (auto-filled) |
 | ○ | event | an event (vs. a task) | (own cycle) |
@@ -52,15 +52,25 @@ Colors for each symbol are listed in [tokens.md](./tokens.md#markers--light-them
 The `>` column on the far right of the board has special behavior:
 
 - **Regular task** with `>` marker → plain `>` glyph
-- **Regular task** that is recurring → `autorenew` icon (non-tappable; the
-  recurrence handles migration automatically)
-- **Event** (any state) → calendar icon (`event`) or repeat-calendar icon
-  (`event_repeat`) for recurring events
+- **Any task or event whose every day-cell marker is resolved** (`✓` or
+  `<`) and whose migration cell has no explicit marker → derived
+  checkmark (`✓`). The user reads this column as a "done this week"
+  quick-reference summary; without this, an empty cell next to a row
+  of checkmarks reads as "still pending." Implemented by
+  `MarkerCell._allScheduledDaysResolved`.
+- **Regular task** that is recurring (and not fully resolved) →
+  `autorenew` icon (non-tappable; the recurrence handles migration
+  automatically)
+- **Event** (any state, not fully resolved) → calendar icon (`event`)
+  or repeat-calendar icon (`event_repeat`) for recurring events
 - Event calendar icons appear **at reduced opacity** when no marker is set
   and full opacity when a `>` has been placed
 
+Precedence on the migration cell, top-down: explicit marker > derived
+checkmark > recurring/event default icon > empty.
+
 The goal: at a glance, a designer or user can tell whether a row is a
-task or event, and whether it repeats.
+task or event, whether it repeats, and whether it's done for the week.
 
 ## Radial picker
 

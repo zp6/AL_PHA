@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:planyr/features/column/domain/column_type.dart';
@@ -12,6 +13,217 @@ void main() {
     const boardId = 'board-1';
     const taskId = 'task-1';
     const colId = 'col-1';
+
+    group('derived completion checkmark on > column (#58)', () {
+      // Column ids: pos 0 = Mon (day), pos 1 = Tue (day),
+      // pos 7 = > (custom).
+      const monColId = 'col-mon';
+      const tueColId = 'col-tue';
+      const migColId = 'col-mig';
+
+      Future<void> seedRow(
+        ProviderContainer container, {
+        required MarkerSymbol? mon,
+        required MarkerSymbol? tue,
+        MarkerSymbol? migration,
+      }) async {
+        await seedBoard(container, board: makeBoard(id: boardId));
+        await seedTask(
+          container,
+          task: makeTask(id: taskId, boardId: boardId),
+        );
+        await seedColumn(
+          container,
+          column: makeColumn(
+              id: monColId,
+              boardId: boardId,
+              position: 0,
+              type: ColumnType.date),
+        );
+        await seedColumn(
+          container,
+          column: makeColumn(
+              id: tueColId,
+              boardId: boardId,
+              position: 1,
+              type: ColumnType.date),
+        );
+        await seedColumn(
+          container,
+          column: makeColumn(
+              id: migColId,
+              boardId: boardId,
+              position: 7,
+              type: ColumnType.custom),
+        );
+        if (mon != null) {
+          await seedMarker(
+            container,
+            marker: makeMarker(
+                taskId: taskId,
+                columnId: monColId,
+                boardId: boardId,
+                symbol: mon),
+          );
+        }
+        if (tue != null) {
+          await seedMarker(
+            container,
+            marker: makeMarker(
+                taskId: taskId,
+                columnId: tueColId,
+                boardId: boardId,
+                symbol: tue),
+          );
+        }
+        if (migration != null) {
+          await seedMarker(
+            container,
+            marker: makeMarker(
+                taskId: taskId,
+                columnId: migColId,
+                boardId: boardId,
+                symbol: migration),
+          );
+        }
+      }
+
+      bool hasCheckmark(WidgetTester tester) {
+        final painters = tester.widgetList<CustomPaint>(
+          find.descendant(
+            of: find.byType(MarkerCell),
+            matching: find.byType(CustomPaint),
+          ),
+        );
+        return painters.any(
+          (cp) => cp.painter.runtimeType.toString() ==
+              '_InkCheckPainter',
+        );
+      }
+
+      testWidgets('all day-cells x → checkmark on > column',
+          (tester) async {
+        final container = await tester.pumpApp(
+          const MarkerCell(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: migColId,
+            columnType: ColumnType.custom,
+          ),
+        );
+        await seedRow(
+          container,
+          mon: MarkerSymbol.x,
+          tue: MarkerSymbol.x,
+        );
+        await tester.pumpAndSettle();
+
+        expect(hasCheckmark(tester), isTrue,
+            reason: 'all day-cells resolved → derived checkmark '
+                'must render on the > column');
+      });
+
+      testWidgets('mix of x and < (done early) → checkmark',
+          (tester) async {
+        final container = await tester.pumpApp(
+          const MarkerCell(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: migColId,
+            columnType: ColumnType.custom,
+          ),
+        );
+        await seedRow(
+          container,
+          mon: MarkerSymbol.x,
+          tue: MarkerSymbol.doneEarly,
+        );
+        await tester.pumpAndSettle();
+
+        expect(hasCheckmark(tester), isTrue);
+      });
+
+      testWidgets('one pending dot → NO checkmark', (tester) async {
+        final container = await tester.pumpApp(
+          const MarkerCell(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: migColId,
+            columnType: ColumnType.custom,
+          ),
+        );
+        await seedRow(
+          container,
+          mon: MarkerSymbol.x,
+          tue: MarkerSymbol.dot,
+        );
+        await tester.pumpAndSettle();
+
+        expect(hasCheckmark(tester), isFalse,
+            reason: 'a pending dot blocks the derived checkmark');
+      });
+
+      testWidgets('a missed > marker on a day cell blocks checkmark',
+          (tester) async {
+        final container = await tester.pumpApp(
+          const MarkerCell(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: migColId,
+            columnType: ColumnType.custom,
+          ),
+        );
+        await seedRow(
+          container,
+          mon: MarkerSymbol.x,
+          tue: MarkerSymbol.migratedForward,
+        );
+        await tester.pumpAndSettle();
+
+        expect(hasCheckmark(tester), isFalse,
+            reason: 'a missed-day > on a day cell is unresolved');
+      });
+
+      testWidgets('no day-cell markers at all → NO checkmark '
+          '(empty row is not "complete")', (tester) async {
+        final container = await tester.pumpApp(
+          const MarkerCell(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: migColId,
+            columnType: ColumnType.custom,
+          ),
+        );
+        await seedRow(container, mon: null, tue: null);
+        await tester.pumpAndSettle();
+
+        expect(hasCheckmark(tester), isFalse);
+      });
+
+      testWidgets('explicit > on the migration column wins over '
+          'derivation', (tester) async {
+        final container = await tester.pumpApp(
+          const MarkerCell(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: migColId,
+            columnType: ColumnType.custom,
+          ),
+        );
+        await seedRow(
+          container,
+          mon: MarkerSymbol.x,
+          tue: MarkerSymbol.x,
+          migration: MarkerSymbol.migratedForward,
+        );
+        await tester.pumpAndSettle();
+
+        // Explicit `>` text should be present; derived checkmark
+        // must NOT render.
+        expect(find.text('>'), findsOneWidget);
+        expect(hasCheckmark(tester), isFalse);
+      });
+    });
 
     testWidgets('renders empty when no marker exists', (tester) async {
       final container = await tester.pumpApp(

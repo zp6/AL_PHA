@@ -69,8 +69,28 @@ class MarkerCell extends ConsumerWidget {
             : PlanyrTheme.markerColor(symbol, brightness))
         : null;
 
+    // Derived completion glyph (#58). When the migration column
+    // has no explicit marker AND every day-cell marker for this
+    // task is resolved (`x` or `<`), render a checkmark — the
+    // user reads this column as a "done this week" quick-reference
+    // summary, and an empty cell next to a row of x's reads as
+    // "still pending." Explicit user-placed markers (e.g. a `>`
+    // they set themselves) win over this derivation. Recurring's
+    // autorenew icon and one-time events' calendar icon are
+    // overridden by the checkmark when the row is fully resolved.
+    final showDerivedCheckmark = isMigration &&
+        symbol == null &&
+        _allScheduledDaysResolved(ref);
+
     Widget child;
-    if (isMigration && isEvent) {
+    if (showDerivedCheckmark) {
+      child = CustomPaint(
+        size: const Size(16, 16),
+        painter: _InkCheckPainter(
+          color: PlanyrTheme.markerColor(MarkerSymbol.x, brightness),
+        ),
+      );
+    } else if (isMigration && isEvent) {
       final iconColor = color ??
           (brightness == Brightness.dark
               ? const Color(0xFFA09A94)
@@ -106,6 +126,45 @@ class MarkerCell extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// True iff the task has at least one day-cell marker AND every
+  /// day-cell marker for this task on this board is in a "resolved"
+  /// state (`x` = done, `<` = done early). Empty rows return false
+  /// (an unstarted task isn't "complete"); a single pending dot or
+  /// a `>` (missed-day) marker anywhere in the row blocks the
+  /// derived completion glyph.
+  ///
+  /// Computed off the same `markersByBoardProvider` snapshot the
+  /// row is already watching — the watch dependency is implicit
+  /// through `ref.watch`.
+  bool _allScheduledDaysResolved(WidgetRef ref) {
+    final markersAsync = ref.watch(markersByBoardProvider(boardId));
+    final markers = markersAsync.valueOrNull;
+    if (markers == null) return false;
+
+    var hasResolved = false;
+    for (final entry in markers.entries) {
+      // Map keys are `${taskId}_${columnId}`. Filter to this task.
+      if (!entry.key.startsWith('${taskId}_')) continue;
+      final m = entry.value;
+      // Skip the migration-column entry itself — derivation is for
+      // when that cell is empty, but a stale entry could exist in
+      // the map from a previous render.
+      if (m.columnId == columnId) continue;
+      switch (m.symbol) {
+        case MarkerSymbol.x:
+        case MarkerSymbol.doneEarly:
+          hasResolved = true;
+        case MarkerSymbol.dot:
+        case MarkerSymbol.slash:
+        case MarkerSymbol.event:
+        case MarkerSymbol.migratedForward:
+          // Any unresolved marker → no derivation. Bail.
+          return false;
+      }
+    }
+    return hasResolved;
   }
 
   /// Renders the marker symbol. Dot, checkmark, and event are
@@ -166,19 +225,20 @@ class MarkerCell extends ConsumerWidget {
       );
     } else if (isEvent && onEventTap != null) {
       // Event on a day column — always open the edit sheet.
+      // (Events represent appointments, not check-offs.)
       onEventTap!();
     } else if (marker == null) {
       if (isRecurring && onEventTap != null) {
-        // Empty cell on a recurring task — open the edit sheet
-        // so the user can adjust the schedule.
+        // Empty cell on a recurring task — open the edit sheet so
+        // the user can choose "this one or all" before the dot
+        // lands. The sheet's save flow handles the series prompt.
         onEventTap!();
       } else {
-        // Empty day cell — set appropriate marker.
-        // Past days on non-recurring tasks get > (migrated).
+        // Empty day cell on a non-recurring task — place an
+        // appropriate marker directly. Past days get > (auto-
+        // migrated); future days get a dot.
         final MarkerSymbol sym;
-        if (isEvent) {
-          sym = MarkerSymbol.event;
-        } else if (isPastDay && !isRecurring) {
+        if (isPastDay && !isRecurring) {
           sym = MarkerSymbol.migratedForward;
         } else {
           sym = MarkerSymbol.dot;
