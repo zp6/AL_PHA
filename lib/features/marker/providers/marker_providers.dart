@@ -370,10 +370,14 @@ class MarkerActions {
         await _getOrCreateWeeklyBoard(nextWeekStart);
 
     final targetTasks = await taskRepo.getByBoard(targetBoardId);
+    // #70: dedup on migratedFromTaskId alone within the target
+    // board. The source-board id can drift (BoardDeduper merge,
+    // recovery wipe + pull recreates source under a new uuid),
+    // and a stale migratedFromBoardId on the existing row would
+    // make a `migratedFromBoardId == boardId` predicate miss it
+    // and create a duplicate.
     final alreadyMigrated = targetTasks.any(
-      (t) =>
-          t.migratedFromBoardId == boardId &&
-          t.migratedFromTaskId == taskId,
+      (t) => t.migratedFromTaskId == taskId,
     );
     if (alreadyMigrated) return;
 
@@ -714,9 +718,11 @@ class MarkerActions {
         await _getOrCreateWeeklyBoard(targetWeekStart);
 
     final targetTasks = await taskRepo.getByBoard(targetBoardId);
+    // #70: dedup on migratedFromTaskId alone, scoped to the target
+    // board. See _migrateTaskToNextWeek for the rationale.
     final existingMigrationSources = targetTasks
-        .where((t) => t.migratedFromBoardId == boardId)
         .map((t) => t.migratedFromTaskId)
+        .whereType<String>()
         .toSet();
     var nextPosition = targetTasks.length;
     var didMigrate = false;

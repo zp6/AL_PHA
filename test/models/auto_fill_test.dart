@@ -1135,6 +1135,87 @@ void main() {
     });
   });
 
+  group('dedup is robust to stale migratedFromBoardId (#70 H2)', () {
+    test('existing migration on target with stale '
+        'migratedFromBoardId still blocks a duplicate when the same '
+        'source task is re-encountered', () async {
+      // Reproduces the most likely root cause of the duplicate-
+      // migration bug observed on 2026-05-05: an existing migration
+      // on the target board pointed at a source-board id ("x_OLD")
+      // that no longer matches the current source-board id ("x1") —
+      // possibly because BoardDeduper merged a duplicate source
+      // board, or a recovery wipe + pull recreated the source under
+      // a new uuid. The current dedup filters on migratedFromBoardId
+      // == boardId, so a stale id means dedup misses the existing
+      // migration and a duplicate is created.
+      //
+      // The fix: match on migratedFromTaskId alone, scoped to the
+      // target board. Source-task uuids are globally unique, so a
+      // task migrating into the same target week is unique even if
+      // the source board uuid has drifted.
+      const sourceId = 'x1';
+      const staleSourceId = 'x_OLD';
+      const targetId = 'this-week';
+      const taskId = 't1';
+      const existingMigrationId = 'pre-existing-migration';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final colIds = await seedWeeklyBoard(
+        boardId: sourceId,
+        createdAt: lastWeek,
+      );
+      await seedWeeklyBoard(
+        boardId: targetId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+
+      // Source task with a dot — about to trigger migration.
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: sourceId,
+        title: 'recovered task',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+      await seedMarker(
+        taskId: taskId,
+        columnId: colIds[2],
+        boardId: sourceId,
+        symbol: MarkerSymbol.dot,
+      );
+
+      // Pre-existing migration on the target board, pointing at a
+      // stale source-board id (the duplicated/merged-away one).
+      await taskRepo.create(Task(
+        id: existingMigrationId,
+        boardId: targetId,
+        title: 'recovered task',
+        position: 0,
+        createdAt: DateTime.now(),
+        migratedFromBoardId: staleSourceId,
+        migratedFromTaskId: taskId,
+      ));
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: sourceId);
+
+      // After the catch-up: target should have ONE migration for
+      // this source task, not two.
+      final targetTasks = await taskRepo.getByBoard(targetId);
+      final matches = targetTasks
+          .where((t) => t.migratedFromTaskId == taskId)
+          .toList();
+      expect(matches, hasLength(1),
+          reason: 'dedup must catch the existing migration even '
+              'when its migratedFromBoardId is stale — otherwise a '
+              'duplicate row appears with the same source task id');
+    });
+  });
+
   group('migration column constraint', () {
     test('cycleMarker on > column toggles empty ↔ migratedForward', () async {
       const boardId = 'board-1';
