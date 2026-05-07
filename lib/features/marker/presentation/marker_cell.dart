@@ -235,28 +235,28 @@ class MarkerCell extends ConsumerWidget {
       // (Events represent appointments, not check-offs.)
       onEventTap!();
     } else if (marker == null) {
-      if (isRecurring && onEventTap != null) {
-        // Empty cell on a recurring task — open the edit sheet so
-        // the user can choose "this one or all" before the dot
-        // lands. The sheet's save flow handles the series prompt.
-        onEventTap!();
+      // Empty day cell — place an appropriate marker directly. This
+      // applies to non-recurring AND recurring tasks (#76 Fix B):
+      // tapping an empty cell on a recurring task drops a per-
+      // instance dot for THIS week only, no series prompt. The
+      // editor (reachable by tapping the task title) is where
+      // series-level edits happen. Past days get > on non-recurring
+      // tasks; recurring tasks always get a dot regardless of past/
+      // future since the rrule is the source of truth for when the
+      // task is "scheduled" — a per-instance dot on a past day means
+      // "I'm marking this week's instance as scheduled retroactively."
+      final MarkerSymbol sym;
+      if (isPastDay && !isRecurring) {
+        sym = MarkerSymbol.migratedForward;
       } else {
-        // Empty day cell on a non-recurring task — place an
-        // appropriate marker directly. Past days get > (auto-
-        // migrated); future days get a dot.
-        final MarkerSymbol sym;
-        if (isPastDay && !isRecurring) {
-          sym = MarkerSymbol.migratedForward;
-        } else {
-          sym = MarkerSymbol.dot;
-        }
-        ref.read(markerActionsProvider).setMarker(
-          boardId: boardId,
-          taskId: taskId,
-          columnId: columnId,
-          symbol: sym,
-        );
+        sym = MarkerSymbol.dot;
       }
+      ref.read(markerActionsProvider).setMarker(
+        boardId: boardId,
+        taskId: taskId,
+        columnId: columnId,
+        symbol: sym,
+      );
     } else {
       // Has a symbol — show radial menu.
       _showRadialMenu(context, ref, marker);
@@ -311,6 +311,55 @@ class MarkerCell extends ConsumerWidget {
     });
   }
 
+  /// Prompts the user before clearing a recurring task's marker —
+  /// per-instance "skip this week" vs. series-level edit (#76).
+  void _promptRecurringClear(BuildContext context, WidgetRef ref) {
+    showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear Recurring Task'),
+        content: const Text(
+          'Skip this task for this week only, or open the editor '
+          'to change the series schedule for every week?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop('cancel'),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop('series'),
+            child: const Text('Edit series'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop('skip'),
+            child: const Text('Skip this week'),
+          ),
+        ],
+      ),
+    ).then((choice) {
+      if (choice == 'skip') {
+        // Per-instance clear: just remove the marker. The rrule is
+        // unchanged, so other weeks are unaffected. Naturally
+        // durable until something re-runs _syncRecurrenceMarkers
+        // (only the editor's save flow does).
+        ref.read(markerActionsProvider).setMarker(
+          boardId: boardId,
+          taskId: taskId,
+          columnId: columnId,
+          symbol: null,
+        );
+      } else if (choice == 'series') {
+        // Hand off to the editor — same path as tapping the task
+        // title. The rrule is the source of truth for series-level
+        // changes, and the editor's save flow will reconcile the
+        // current week's markers from it.
+        onEventTap?.call();
+      }
+      // 'cancel' / dismiss: marker unchanged.
+    });
+  }
+
   /// Ends the recurring series via SeriesActions so no new
   /// virtual instances are generated.
   void _endRecurringSeries(WidgetRef ref) async {
@@ -350,6 +399,16 @@ class MarkerCell extends ConsumerWidget {
           // Intercept ✓ on recurring tasks.
           if (symbol == MarkerSymbol.x && isRecurring && !isEvent) {
             _promptRecurringDone(context, ref);
+            return;
+          }
+          // Intercept clear (∅) on recurring tasks (#76 Fix A) —
+          // the user might want to skip just this week's instance,
+          // or open the editor to change the series. Without this
+          // prompt, clearing a recurring dot was indistinguishable
+          // from a series-level edit, and the user lost the
+          // decision opportunity.
+          if (symbol == null && isRecurring && !isEvent) {
+            _promptRecurringClear(context, ref);
             return;
           }
           ref.read(markerActionsProvider).setMarker(

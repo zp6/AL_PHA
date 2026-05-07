@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planyr/features/column/domain/column_type.dart';
 import 'package:planyr/features/marker/domain/marker_symbol.dart';
 import 'package:planyr/features/marker/presentation/marker_cell.dart';
+import 'package:planyr/shared/providers.dart';
 
 import '../helpers/helpers.dart';
 
@@ -396,6 +397,205 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('/'), findsOneWidget);
+    });
+
+    group('recurring task: empty-cell tap + radial-clear (#76)', () {
+      // Option I from the issue: per-instance overrides.
+      // - Empty-cell tap on a recurring task drops a one-off dot for
+      //   THIS instance only (no rrule edit, no sheet, no prompt).
+      // - Radial-clear on a recurring task prompts "Skip this week /
+      //   Edit series / Cancel" so we capture user intent before
+      //   touching either the per-instance state or the rrule.
+
+      Future<void> seedRecurringTask(
+        ProviderContainer container, {
+        MarkerSymbol? existingMarker,
+      }) async {
+        await seedBoard(container, board: makeBoard(id: boardId));
+        // makeTask doesn't expose recurrenceRule — copyWith for the
+        // recurring shape we need.
+        final task = makeTask(id: taskId, boardId: boardId).copyWith(
+          recurrenceRule: 'FREQ=WEEKLY;BYDAY=MO',
+        );
+        final taskRepo = container.read(taskRepositoryProvider);
+        await taskRepo.create(task);
+        await seedColumn(
+          container,
+          column: makeColumn(
+            id: colId,
+            boardId: boardId,
+            type: ColumnType.date,
+          ),
+        );
+        if (existingMarker != null) {
+          await seedMarker(
+            container,
+            marker: makeMarker(
+              taskId: taskId,
+              columnId: colId,
+              boardId: boardId,
+              symbol: existingMarker,
+            ),
+          );
+        }
+      }
+
+      testWidgets('Fix B: empty-cell tap drops a one-off dot '
+          'directly — does NOT open the edit sheet', (tester) async {
+        var sheetOpened = false;
+        final container = await tester.pumpApp(
+          MarkerCell(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: colId,
+            isRecurring: true,
+            onEventTap: () => sheetOpened = true,
+          ),
+        );
+
+        await seedRecurringTask(container);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(MarkerCell));
+        await tester.pumpAndSettle();
+
+        expect(sheetOpened, isFalse,
+            reason: 'recurring + empty-cell tap should be symmetric '
+                'with non-recurring: drop a dot, no sheet');
+
+        // Marker should now exist for this instance.
+        final markerRepo =
+            container.read(markerRepositoryProvider);
+        final marker = await markerRepo.get(taskId, colId);
+        expect(marker?.symbol, MarkerSymbol.dot,
+            reason: 'tap on empty recurring cell drops a per-instance dot');
+      });
+
+      testWidgets('Fix A: radial-clear on a recurring task opens '
+          'the Skip / Edit Series prompt', (tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final container = await tester.pumpApp(
+          Center(
+            child: MarkerCell(
+              boardId: boardId,
+              taskId: taskId,
+              columnId: colId,
+              isRecurring: true,
+              onEventTap: () {},
+            ),
+          ),
+        );
+        await seedRecurringTask(
+          container,
+          existingMarker: MarkerSymbol.dot,
+        );
+        await tester.pumpAndSettle();
+
+        // Open radial menu.
+        await tester.tap(find.byType(MarkerCell));
+        await tester.pumpAndSettle();
+
+        // Tap clear.
+        await tester.tap(find.text('∅'));
+        await tester.pumpAndSettle();
+
+        // The prompt dialog should be visible — pre-fix, the marker
+        // was just cleared silently.
+        expect(find.text('Skip this week'), findsOneWidget,
+            reason: 'radial-clear on a recurring task must prompt '
+                'so the user can express intent: skip just this '
+                'week, or open the editor for a series-level change');
+        expect(find.text('Edit series'), findsOneWidget);
+      });
+
+      testWidgets("Fix A: choosing 'Skip this week' clears the "
+          'marker only, no sheet open', (tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        var sheetOpened = false;
+        final container = await tester.pumpApp(
+          Center(
+            child: MarkerCell(
+              boardId: boardId,
+              taskId: taskId,
+              columnId: colId,
+              isRecurring: true,
+              onEventTap: () => sheetOpened = true,
+            ),
+          ),
+        );
+        await seedRecurringTask(
+          container,
+          existingMarker: MarkerSymbol.dot,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(MarkerCell));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('∅'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Skip this week'));
+        await tester.pumpAndSettle();
+
+        final markerRepo =
+            container.read(markerRepositoryProvider);
+        final marker = await markerRepo.get(taskId, colId);
+        expect(marker, isNull,
+            reason: 'Skip this week clears the per-instance marker');
+        expect(sheetOpened, isFalse,
+            reason: "Skip this week must NOT open the sheet — it's "
+                'a per-instance change, not a series change');
+      });
+
+      testWidgets("Fix A: choosing 'Edit series' opens the sheet, "
+          'marker untouched', (tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        var sheetOpened = false;
+        final container = await tester.pumpApp(
+          Center(
+            child: MarkerCell(
+              boardId: boardId,
+              taskId: taskId,
+              columnId: colId,
+              isRecurring: true,
+              onEventTap: () => sheetOpened = true,
+            ),
+          ),
+        );
+        await seedRecurringTask(
+          container,
+          existingMarker: MarkerSymbol.dot,
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byType(MarkerCell));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('∅'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit series'));
+        await tester.pumpAndSettle();
+
+        expect(sheetOpened, isTrue,
+            reason: 'Edit series hands off to the editor where the '
+                'rrule is the source of truth');
+        // Marker stays — the editor will reconcile from the rrule
+        // on save.
+        final markerRepo =
+            container.read(markerRepositoryProvider);
+        final marker = await markerRepo.get(taskId, colId);
+        expect(marker?.symbol, MarkerSymbol.dot);
+      });
     });
 
     testWidgets('clearing via radial menu removes marker', (
