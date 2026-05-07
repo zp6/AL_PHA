@@ -5,9 +5,17 @@ import 'package:planyr/features/auth/domain/auth_state.dart';
 
 part 'auth_providers.g.dart';
 
+/// AuthRepository as a Riverpod provider so tests can substitute a
+/// fake — needed for testing init/refresh paths without hitting real
+/// Cognito.
+@Riverpod(keepAlive: true)
+AuthRepository authRepository(AuthRepositoryRef ref) {
+  return AuthRepository();
+}
+
 @Riverpod(keepAlive: true)
 class Auth extends _$Auth {
-  final _repo = AuthRepository();
+  AuthRepository get _repo => ref.read(authRepositoryProvider);
 
   @override
   ({AuthUser? user, AuthTokens? tokens}) build() {
@@ -20,13 +28,19 @@ class Auth extends _$Auth {
   Future<void> init() async {
     final tokens = await _repo.loadTokens();
     final user = await _repo.loadUser();
+    if (tokens == null || user == null) return;
 
-    if (tokens != null && user != null) {
-      if (tokens.isExpired) {
-        await _tryRefresh(tokens);
-      } else {
-        state = (user: user, tokens: tokens);
-      }
+    // Set state from the persisted pair BEFORE any refresh, so
+    // _tryRefresh sees the correct user when it rebuilds state.
+    // Pre-fix, init() called _tryRefresh on expired tokens with
+    // state.user still null, so a successful refresh produced
+    // state = (user: null, tokens: refreshed) and the app fell to
+    // the sign-in screen even though Cognito had just refreshed
+    // the session (#74).
+    state = (user: user, tokens: tokens);
+
+    if (tokens.isExpired) {
+      await _tryRefresh(tokens);
     }
   }
 
