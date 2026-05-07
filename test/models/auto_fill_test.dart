@@ -13,6 +13,7 @@ import 'package:planyr/features/marker/providers/marker_providers.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/shared/database.dart';
 import 'package:planyr/shared/providers.dart';
+import 'package:planyr/shared/week_utils.dart';
 
 const _uuid = Uuid();
 
@@ -39,8 +40,13 @@ void main() {
     DateTime? createdAt,
   }) async {
     final now = createdAt ?? DateTime.now();
-    // Normalize to midnight for weekStart comparison.
-    final weekStart = DateTime(now.year, now.month, now.day);
+    // Align with startOfWeek (Mon-start) so the seeded board's
+    // weekStart matches the target weekStart autoFillMissedDays
+    // computes — otherwise tests pass only when run on a Monday
+    // and fail mid-week because the migration target lands on a
+    // freshly-created board with weekStart=Mon while the test's
+    // newBoardId has weekStart=today (e.g. Thu).
+    final weekStart = startOfWeek(now);
     final boardRepo = container.read(boardRepositoryProvider);
     await boardRepo.create(
       Board(
