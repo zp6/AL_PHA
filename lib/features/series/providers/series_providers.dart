@@ -1,12 +1,18 @@
+import 'dart:convert';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
+import 'package:planyr/features/board/domain/board.dart';
 import 'package:planyr/features/column/domain/column_type.dart';
 import 'package:planyr/features/marker/domain/marker.dart';
 import 'package:planyr/features/marker/domain/marker_symbol.dart';
+import 'package:planyr/features/preferences/providers/preferences_providers.dart';
 import 'package:planyr/features/series/domain/recurring_series.dart';
 import 'package:planyr/features/task/domain/recurrence.dart';
+import 'package:planyr/features/task/domain/subtask.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/shared/providers.dart';
+import 'package:planyr/shared/week_utils.dart';
 
 part 'series_providers.g.dart';
 
@@ -120,8 +126,24 @@ class SeriesActions {
 
     await taskRepo.create(task);
 
-    // Place markers on scheduled days.
-    final (_, days) = parseRRule(series.recurrenceRule);
+    // Place markers on the days this rule schedules for THIS week.
+    // For weekly/biweekly that's the rule's BYDAY. For monthly /
+    // yearly it's the day-of-week the anchor date falls on inside
+    // this board's week — different from week to week. Earlier this
+    // used parseRRule(...).days, which is BYDAY-only and therefore
+    // empty for monthly/yearly, so virtual instances would
+    // materialize with no markers at all.
+    final boardRepo = _ref.read(boardRepositoryProvider);
+    final Board? board = await boardRepo.getById(boardId);
+    final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
+    final weekStart = board?.weekStart ??
+        startOfWeek(board?.createdAt ?? now, firstDay: firstDay);
+    final days = scheduledDaysForWeek(
+      series.recurrenceRule,
+      weekStart,
+      series.createdAt,
+      firstDay: firstDay,
+    );
     if (days.isNotEmpty) {
       final columns = await columnRepo.getByBoard(boardId);
       final sym = series.isEvent
@@ -154,7 +176,54 @@ class SeriesActions {
       );
     }
 
+    // Spawn subtasks from the series template (#80). Each new
+    // instance gets a fresh copy with all items unchecked,
+    // regardless of whether the previous instance was completed.
+    await _spawnSubtasksFromTemplate(
+      series: series,
+      taskId: taskId,
+      now: now,
+    );
+
     return task;
+  }
+
+  /// Materializes the series.subtasksTemplate JSON list into rows in
+  /// the subtasks table for [taskId]. Items are checked-off-by-default
+  /// false and ordered by their `position` field in the template.
+  Future<void> _spawnSubtasksFromTemplate({
+    required RecurringSeries series,
+    required String taskId,
+    required DateTime now,
+  }) async {
+    if (series.subtasksTemplate.isEmpty ||
+        series.subtasksTemplate == '[]') {
+      return;
+    }
+    final List<dynamic> raw;
+    try {
+      raw = jsonDecode(series.subtasksTemplate) as List<dynamic>;
+    } catch (_) {
+      // Defensive — malformed template shouldn't break
+      // materialization. The series can be repaired by editing.
+      return;
+    }
+    final subtaskRepo = _ref.read(subtaskRepositoryProvider);
+    for (final entry in raw) {
+      if (entry is! Map<String, dynamic>) continue;
+      final title = entry['title'] as String?;
+      final position = entry['position'] as int?;
+      if (title == null || position == null) continue;
+      await subtaskRepo.create(Subtask(
+        id: _uuid.v4(),
+        taskId: taskId,
+        title: title,
+        done: false,
+        position: position,
+        createdAt: now,
+        updatedAt: now,
+      ));
+    }
   }
 
   /// Updates the series definition. All future virtual instances

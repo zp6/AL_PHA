@@ -15,7 +15,10 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$RecurringSeries {
 
- String get id; String get title; String get description; int get priority; String get recurrenceRule; bool get isEvent; String? get scheduledTime; DateTime get createdAt; DateTime? get endedAt;
+ String get id; String get title; String get description; int get priority; String get recurrenceRule; bool get isEvent; String? get scheduledTime; DateTime get createdAt; DateTime? get endedAt;/// JSON-encoded list of {title, position} that materialization
+/// spawns into each new instance's subtasks (#80). Default '[]'
+/// for series without subtasks.
+ String get subtasksTemplate;
 /// Create a copy of RecurringSeries
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +31,16 @@ $RecurringSeriesCopyWith<RecurringSeries> get copyWith => _$RecurringSeriesCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RecurringSeries&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.recurrenceRule, recurrenceRule) || other.recurrenceRule == recurrenceRule)&&(identical(other.isEvent, isEvent) || other.isEvent == isEvent)&&(identical(other.scheduledTime, scheduledTime) || other.scheduledTime == scheduledTime)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RecurringSeries&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.recurrenceRule, recurrenceRule) || other.recurrenceRule == recurrenceRule)&&(identical(other.isEvent, isEvent) || other.isEvent == isEvent)&&(identical(other.scheduledTime, scheduledTime) || other.scheduledTime == scheduledTime)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&(identical(other.subtasksTemplate, subtasksTemplate) || other.subtasksTemplate == subtasksTemplate));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,description,priority,recurrenceRule,isEvent,scheduledTime,createdAt,endedAt);
+int get hashCode => Object.hash(runtimeType,id,title,description,priority,recurrenceRule,isEvent,scheduledTime,createdAt,endedAt,subtasksTemplate);
 
 @override
 String toString() {
-  return 'RecurringSeries(id: $id, title: $title, description: $description, priority: $priority, recurrenceRule: $recurrenceRule, isEvent: $isEvent, scheduledTime: $scheduledTime, createdAt: $createdAt, endedAt: $endedAt)';
+  return 'RecurringSeries(id: $id, title: $title, description: $description, priority: $priority, recurrenceRule: $recurrenceRule, isEvent: $isEvent, scheduledTime: $scheduledTime, createdAt: $createdAt, endedAt: $endedAt, subtasksTemplate: $subtasksTemplate)';
 }
 
 
@@ -48,7 +51,7 @@ abstract mixin class $RecurringSeriesCopyWith<$Res>  {
   factory $RecurringSeriesCopyWith(RecurringSeries value, $Res Function(RecurringSeries) _then) = _$RecurringSeriesCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, String description, int priority, String recurrenceRule, bool isEvent, String? scheduledTime, DateTime createdAt, DateTime? endedAt
+ String id, String title, String description, int priority, String recurrenceRule, bool isEvent, String? scheduledTime, DateTime createdAt, DateTime? endedAt, String subtasksTemplate
 });
 
 
@@ -65,7 +68,7 @@ class _$RecurringSeriesCopyWithImpl<$Res>
 
 /// Create a copy of RecurringSeries
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? description = null,Object? priority = null,Object? recurrenceRule = null,Object? isEvent = null,Object? scheduledTime = freezed,Object? createdAt = null,Object? endedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? description = null,Object? priority = null,Object? recurrenceRule = null,Object? isEvent = null,Object? scheduledTime = freezed,Object? createdAt = null,Object? endedAt = freezed,Object? subtasksTemplate = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -76,7 +79,8 @@ as String,isEvent: null == isEvent ? _self.isEvent : isEvent // ignore: cast_nul
 as bool,scheduledTime: freezed == scheduledTime ? _self.scheduledTime : scheduledTime // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,endedAt: freezed == endedAt ? _self.endedAt : endedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,subtasksTemplate: null == subtasksTemplate ? _self.subtasksTemplate : subtasksTemplate // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 
@@ -161,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  String description,  int priority,  String recurrenceRule,  bool isEvent,  String? scheduledTime,  DateTime createdAt,  DateTime? endedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  String description,  int priority,  String recurrenceRule,  bool isEvent,  String? scheduledTime,  DateTime createdAt,  DateTime? endedAt,  String subtasksTemplate)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RecurringSeries() when $default != null:
-return $default(_that.id,_that.title,_that.description,_that.priority,_that.recurrenceRule,_that.isEvent,_that.scheduledTime,_that.createdAt,_that.endedAt);case _:
+return $default(_that.id,_that.title,_that.description,_that.priority,_that.recurrenceRule,_that.isEvent,_that.scheduledTime,_that.createdAt,_that.endedAt,_that.subtasksTemplate);case _:
   return orElse();
 
 }
@@ -182,10 +186,10 @@ return $default(_that.id,_that.title,_that.description,_that.priority,_that.recu
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  String description,  int priority,  String recurrenceRule,  bool isEvent,  String? scheduledTime,  DateTime createdAt,  DateTime? endedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  String description,  int priority,  String recurrenceRule,  bool isEvent,  String? scheduledTime,  DateTime createdAt,  DateTime? endedAt,  String subtasksTemplate)  $default,) {final _that = this;
 switch (_that) {
 case _RecurringSeries():
-return $default(_that.id,_that.title,_that.description,_that.priority,_that.recurrenceRule,_that.isEvent,_that.scheduledTime,_that.createdAt,_that.endedAt);case _:
+return $default(_that.id,_that.title,_that.description,_that.priority,_that.recurrenceRule,_that.isEvent,_that.scheduledTime,_that.createdAt,_that.endedAt,_that.subtasksTemplate);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +206,10 @@ return $default(_that.id,_that.title,_that.description,_that.priority,_that.recu
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  String description,  int priority,  String recurrenceRule,  bool isEvent,  String? scheduledTime,  DateTime createdAt,  DateTime? endedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  String description,  int priority,  String recurrenceRule,  bool isEvent,  String? scheduledTime,  DateTime createdAt,  DateTime? endedAt,  String subtasksTemplate)?  $default,) {final _that = this;
 switch (_that) {
 case _RecurringSeries() when $default != null:
-return $default(_that.id,_that.title,_that.description,_that.priority,_that.recurrenceRule,_that.isEvent,_that.scheduledTime,_that.createdAt,_that.endedAt);case _:
+return $default(_that.id,_that.title,_that.description,_that.priority,_that.recurrenceRule,_that.isEvent,_that.scheduledTime,_that.createdAt,_that.endedAt,_that.subtasksTemplate);case _:
   return null;
 
 }
@@ -217,7 +221,7 @@ return $default(_that.id,_that.title,_that.description,_that.priority,_that.recu
 @JsonSerializable()
 
 class _RecurringSeries extends RecurringSeries {
-  const _RecurringSeries({required this.id, required this.title, this.description = '', this.priority = 0, required this.recurrenceRule, this.isEvent = false, this.scheduledTime, required this.createdAt, this.endedAt}): super._();
+  const _RecurringSeries({required this.id, required this.title, this.description = '', this.priority = 0, required this.recurrenceRule, this.isEvent = false, this.scheduledTime, required this.createdAt, this.endedAt, this.subtasksTemplate = '[]'}): super._();
   factory _RecurringSeries.fromJson(Map<String, dynamic> json) => _$RecurringSeriesFromJson(json);
 
 @override final  String id;
@@ -229,6 +233,10 @@ class _RecurringSeries extends RecurringSeries {
 @override final  String? scheduledTime;
 @override final  DateTime createdAt;
 @override final  DateTime? endedAt;
+/// JSON-encoded list of {title, position} that materialization
+/// spawns into each new instance's subtasks (#80). Default '[]'
+/// for series without subtasks.
+@override@JsonKey() final  String subtasksTemplate;
 
 /// Create a copy of RecurringSeries
 /// with the given fields replaced by the non-null parameter values.
@@ -243,16 +251,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _RecurringSeries&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.recurrenceRule, recurrenceRule) || other.recurrenceRule == recurrenceRule)&&(identical(other.isEvent, isEvent) || other.isEvent == isEvent)&&(identical(other.scheduledTime, scheduledTime) || other.scheduledTime == scheduledTime)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _RecurringSeries&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.recurrenceRule, recurrenceRule) || other.recurrenceRule == recurrenceRule)&&(identical(other.isEvent, isEvent) || other.isEvent == isEvent)&&(identical(other.scheduledTime, scheduledTime) || other.scheduledTime == scheduledTime)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&(identical(other.subtasksTemplate, subtasksTemplate) || other.subtasksTemplate == subtasksTemplate));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,description,priority,recurrenceRule,isEvent,scheduledTime,createdAt,endedAt);
+int get hashCode => Object.hash(runtimeType,id,title,description,priority,recurrenceRule,isEvent,scheduledTime,createdAt,endedAt,subtasksTemplate);
 
 @override
 String toString() {
-  return 'RecurringSeries(id: $id, title: $title, description: $description, priority: $priority, recurrenceRule: $recurrenceRule, isEvent: $isEvent, scheduledTime: $scheduledTime, createdAt: $createdAt, endedAt: $endedAt)';
+  return 'RecurringSeries(id: $id, title: $title, description: $description, priority: $priority, recurrenceRule: $recurrenceRule, isEvent: $isEvent, scheduledTime: $scheduledTime, createdAt: $createdAt, endedAt: $endedAt, subtasksTemplate: $subtasksTemplate)';
 }
 
 
@@ -263,7 +271,7 @@ abstract mixin class _$RecurringSeriesCopyWith<$Res> implements $RecurringSeries
   factory _$RecurringSeriesCopyWith(_RecurringSeries value, $Res Function(_RecurringSeries) _then) = __$RecurringSeriesCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, String description, int priority, String recurrenceRule, bool isEvent, String? scheduledTime, DateTime createdAt, DateTime? endedAt
+ String id, String title, String description, int priority, String recurrenceRule, bool isEvent, String? scheduledTime, DateTime createdAt, DateTime? endedAt, String subtasksTemplate
 });
 
 
@@ -280,7 +288,7 @@ class __$RecurringSeriesCopyWithImpl<$Res>
 
 /// Create a copy of RecurringSeries
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? description = null,Object? priority = null,Object? recurrenceRule = null,Object? isEvent = null,Object? scheduledTime = freezed,Object? createdAt = null,Object? endedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? description = null,Object? priority = null,Object? recurrenceRule = null,Object? isEvent = null,Object? scheduledTime = freezed,Object? createdAt = null,Object? endedAt = freezed,Object? subtasksTemplate = null,}) {
   return _then(_RecurringSeries(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -291,7 +299,8 @@ as String,isEvent: null == isEvent ? _self.isEvent : isEvent // ignore: cast_nul
 as bool,scheduledTime: freezed == scheduledTime ? _self.scheduledTime : scheduledTime // ignore: cast_nullable_to_non_nullable
 as String?,createdAt: null == createdAt ? _self.createdAt : createdAt // ignore: cast_nullable_to_non_nullable
 as DateTime,endedAt: freezed == endedAt ? _self.endedAt : endedAt // ignore: cast_nullable_to_non_nullable
-as DateTime?,
+as DateTime?,subtasksTemplate: null == subtasksTemplate ? _self.subtasksTemplate : subtasksTemplate // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

@@ -19,6 +19,7 @@ _RecurringSeries _$RecurringSeriesFromJson(Map<String, dynamic> json) =>
       endedAt: json['endedAt'] == null
           ? null
           : DateTime.parse(json['endedAt'] as String),
+      subtasksTemplate: json['subtasksTemplate'] as String? ?? '[]',
     );
 
 Map<String, dynamic> _$RecurringSeriesToJson(_RecurringSeries instance) =>
@@ -32,4 +33,5 @@ Map<String, dynamic> _$RecurringSeriesToJson(_RecurringSeries instance) =>
       'scheduledTime': instance.scheduledTime,
       'createdAt': instance.createdAt.toIso8601String(),
       'endedAt': instance.endedAt?.toIso8601String(),
+      'subtasksTemplate': instance.subtasksTemplate,
     };

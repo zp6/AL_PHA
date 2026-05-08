@@ -20,6 +20,7 @@ class SeriesRepository {
       scheduledTime: row.scheduledTime as String?,
       createdAt: row.createdAt as DateTime,
       endedAt: row.endedAt as DateTime?,
+      subtasksTemplate: row.subtasksTemplate as String,
     );
   }
 
@@ -38,6 +39,7 @@ class SeriesRepository {
         // Set on create to match createdAt for consistency.
         updatedAt: Value(series.createdAt),
         endedAt: Value(series.endedAt),
+        subtasksTemplate: Value(series.subtasksTemplate),
       ),
     );
     return series;
@@ -56,6 +58,7 @@ class SeriesRepository {
         scheduledTime: Value(series.scheduledTime),
         endedAt: Value(series.endedAt),
         updatedAt: Value(DateTime.now().toUtc()),
+        subtasksTemplate: Value(series.subtasksTemplate),
       ),
     );
     return series;

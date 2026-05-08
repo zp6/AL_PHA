@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -20,6 +22,13 @@ class SubtaskSection extends ConsumerStatefulWidget {
   final String taskId;
   final bool isLocked;
 
+  /// Series id when the parent task is part of a recurring series.
+  /// When non-null, mutations (add/rename/delete) prompt
+  /// "Just this week / Add to series / Cancel" so the user can
+  /// choose whether the change applies only to this week's instance
+  /// or to the series template (#80 Phase C).
+  final String? seriesId;
+
   /// Called whenever a subtask's `done` flips. Hosting sheet uses
   /// this to drive the auto-progress hook (#80 Phase C — flip the
   /// parent's marker on today's column to `/`).
@@ -29,6 +38,7 @@ class SubtaskSection extends ConsumerStatefulWidget {
     super.key,
     required this.taskId,
     this.isLocked = false,
+    this.seriesId,
     this.onToggled,
   });
 
@@ -48,9 +58,66 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
     super.dispose();
   }
 
+  /// If the parent is part of a series, prompt the user. Returns
+  /// true when the action should also apply to the series template
+  /// (i.e. user chose "Add to series"); false for current-only.
+  /// Returns null when the user cancelled.
+  Future<bool?> _seriesScope(String verb) async {
+    if (widget.seriesId == null) return false;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('$verb subtask'),
+        content: const Text(
+          'This task is part of a recurring series. Apply this '
+          'change to just this week, or to every future instance '
+          'of the series?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          OutlinedButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Just this week'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Add to series'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Loads the series template, applies [transform], persists.
+  Future<void> _updateTemplate(
+    List<Map<String, dynamic>> Function(List<Map<String, dynamic>>)
+        transform,
+  ) async {
+    final seriesId = widget.seriesId;
+    if (seriesId == null) return;
+    final seriesRepo = ref.read(seriesRepositoryProvider);
+    final series = await seriesRepo.getById(seriesId);
+    if (series == null) return;
+    final List<dynamic> raw = series.subtasksTemplate.isEmpty
+        ? const []
+        : (jsonDecode(series.subtasksTemplate) as List<dynamic>);
+    final list = raw
+        .whereType<Map<String, dynamic>>()
+        .toList(growable: true);
+    final next = transform(list);
+    await seriesRepo.update(series.copyWith(
+      subtasksTemplate: jsonEncode(next),
+    ));
+  }
+
   Future<void> _add(int currentLength) async {
     final title = _addCtrl.text.trim();
     if (title.isEmpty) return;
+    final scope = await _seriesScope('Add');
+    if (scope == null) return; // cancelled
     final now = DateTime.now().toUtc();
     await ref.read(subtaskRepositoryProvider).create(Subtask(
           id: _uuid.v4(),
@@ -60,11 +127,22 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
           createdAt: now,
           updatedAt: now,
         ));
+    if (scope) {
+      await _updateTemplate((list) {
+        return [
+          ...list,
+          {'title': title, 'position': currentLength},
+        ];
+      });
+    }
     _addCtrl.clear();
     _addFocus.requestFocus();
   }
 
   Future<void> _toggle(Subtask s) async {
+    // Toggle is a per-instance operation by design — checked-state
+    // is informational about THIS week's progress, never propagated
+    // to the series template. No prompt.
     final updated = s.copyWith(
       done: !s.done,
       updatedAt: DateTime.now().toUtc(),
@@ -76,16 +154,39 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
   Future<void> _rename(Subtask s, String newTitle) async {
     final trimmed = newTitle.trim();
     if (trimmed.isEmpty || trimmed == s.title) return;
+    final scope = await _seriesScope('Rename');
+    if (scope == null) return;
     await ref.read(subtaskRepositoryProvider).update(
           s.copyWith(
             title: trimmed,
             updatedAt: DateTime.now().toUtc(),
           ),
         );
+    if (scope) {
+      await _updateTemplate((list) {
+        return [
+          for (final entry in list)
+            if (entry['title'] == s.title)
+              {...entry, 'title': trimmed}
+            else
+              entry,
+        ];
+      });
+    }
   }
 
   Future<void> _delete(Subtask s) async {
+    final scope = await _seriesScope('Delete');
+    if (scope == null) return;
     await ref.read(subtaskRepositoryProvider).delete(s.id);
+    if (scope) {
+      await _updateTemplate((list) {
+        return [
+          for (final entry in list)
+            if (entry['title'] != s.title) entry,
+        ];
+      });
+    }
   }
 
   Future<void> _reorder(

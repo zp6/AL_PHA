@@ -195,6 +195,81 @@ class MarkerActions {
     _scheduleSync();
   }
 
+  /// Auto-progress hook for #80. Called from the subtask UI when
+  /// the user toggles a subtask. If the parent task isn't already
+  /// resolved (✓ / <), drop a `/` (in-progress) on today's column —
+  /// subtask activity is enough signal that this is a working day
+  /// for the task. Sticky-done semantics: never downgrades x or <.
+  ///
+  /// Returns silently if the parent task is wontDo / cancelled, the
+  /// caller is on a board that doesn't include today, or there's no
+  /// today column to land on.
+  Future<void> flagInProgressForToday({
+    required String boardId,
+    required String taskId,
+  }) async {
+    final boardRepo = _ref.read(boardRepositoryProvider);
+    final columnRepo = _ref.read(columnRepositoryProvider);
+    final markerRepo = _ref.read(markerRepositoryProvider);
+    final taskRepo = _ref.read(taskRepositoryProvider);
+
+    final task = await taskRepo.getById(taskId);
+    if (task == null) return;
+    if (task.state.isTerminal) {
+      // Terminal states: complete / migrated / cancelled / wontDo
+      // (per task_state.dart). Subtask activity is informational
+      // for these — never flip a resolved task back to in-progress.
+      return;
+    }
+
+    final firstDay =
+        _ref.read(preferencesProvider).firstDayOfWeek;
+    final board = await boardRepo.getById(boardId);
+    if (board == null) return;
+    final boardWeekStart = board.weekStart ??
+        startOfWeek(board.createdAt, firstDay: firstDay);
+    final currentWeekStart =
+        startOfWeek(DateTime.now(), firstDay: firstDay);
+    if (boardWeekStart != currentWeekStart) {
+      // Past or future week — leave markers alone; today doesn't
+      // belong to this board.
+      return;
+    }
+
+    final now = DateTime.now();
+    final todayOffset = (now.weekday - firstDay + 7) % 7;
+    final columns = await columnRepo.getByBoard(boardId);
+    final todayCol = columns
+        .where((c) =>
+            c.type == ColumnType.date && c.position == todayOffset)
+        .firstOrNull;
+    if (todayCol == null) return;
+
+    final existing = await markerRepo.get(taskId, todayCol.id);
+    // Sticky-done: never downgrade a resolved marker.
+    if (existing != null &&
+        (existing.symbol == MarkerSymbol.x ||
+            existing.symbol == MarkerSymbol.doneEarly)) {
+      return;
+    }
+    if (existing == null) {
+      await markerRepo.set(Marker(
+        id: _uuid.v4(),
+        taskId: taskId,
+        columnId: todayCol.id,
+        boardId: boardId,
+        symbol: MarkerSymbol.slash,
+        updatedAt: DateTime.now().toUtc(),
+      ));
+    } else if (existing.symbol != MarkerSymbol.slash) {
+      // dot, event, migratedForward → upgrade to slash
+      await markerRepo.set(existing.copyWith(
+        symbol: MarkerSymbol.slash,
+        updatedAt: DateTime.now().toUtc(),
+      ));
+    }
+  }
+
   Future<void> _autoFillDoneEarly({
     required String boardId,
     required String taskId,

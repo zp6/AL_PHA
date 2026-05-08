@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:planyr/features/marker/providers/marker_providers.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/features/task/domain/task_state.dart';
 import 'package:planyr/features/task/domain/recurrence.dart';
@@ -11,7 +13,7 @@ enum _SeriesChoice { thisOne, all }
 
 /// Bottom sheet for editing task details: title, description,
 /// priority, deadline, event settings, and delete.
-class TaskDetailSheet extends StatefulWidget {
+class TaskDetailSheet extends ConsumerStatefulWidget {
   final Task task;
 
   /// Called with the updated [Task] when the user saves.
@@ -116,10 +118,10 @@ class TaskDetailSheet extends StatefulWidget {
   }
 
   @override
-  State<TaskDetailSheet> createState() => _TaskDetailSheetState();
+  ConsumerState<TaskDetailSheet> createState() => _TaskDetailSheetState();
 }
 
-class _TaskDetailSheetState extends State<TaskDetailSheet> {
+class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _descCtrl;
   late int _priority;
@@ -617,8 +619,19 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
             // Subtasks (#80)
             SubtaskSection(
               taskId: widget.task.id,
+              seriesId: widget.task.seriesId,
               isLocked: widget.task.state == TaskState.wontDo ||
                   widget.task.state == TaskState.cancelled,
+              onToggled: (_) {
+                // Auto-progress hook (#80): subtask activity flips
+                // the parent's marker on today's column to /. The
+                // helper is a no-op when the task is on a past or
+                // future week, or the marker is already resolved.
+                ref.read(markerActionsProvider).flagInProgressForToday(
+                      boardId: widget.task.boardId,
+                      taskId: widget.task.id,
+                    );
+              },
             ),
             const SizedBox(height: 12),
 
