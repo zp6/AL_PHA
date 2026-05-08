@@ -5,8 +5,8 @@
 -- cursor (V003).
 
 CREATE TABLE subtasks (
-    id          UUID PRIMARY KEY,
-    task_id     UUID NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    id          TEXT PRIMARY KEY,
+    task_id     TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     title       TEXT NOT NULL,
     done        BOOLEAN NOT NULL DEFAULT FALSE,
     position    INTEGER NOT NULL,
