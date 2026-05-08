@@ -6,7 +6,28 @@ part of 'sync_providers.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$syncHash() => r'ff5e1d28229c308ea285daea613aa5742ca59d32';
+String _$syncApiClientHash() => r'b52c1537e9a470f62d2d2c97add93540a4328422';
+
+/// SyncApiClient as a Riverpod provider so tests can substitute a
+/// fake — needed for testing concurrency / race / retry behavior
+/// without hitting the real Lambda endpoints.
+///
+/// Copied from [syncApiClient].
+@ProviderFor(syncApiClient)
+final syncApiClientProvider = Provider<SyncApiClient>.internal(
+  syncApiClient,
+  name: r'syncApiClientProvider',
+  debugGetCreateSourceHash: const bool.fromEnvironment('dart.vm.product')
+      ? null
+      : _$syncApiClientHash,
+  dependencies: null,
+  allTransitiveDependencies: null,
+);
+
+@Deprecated('Will be removed in 3.0. Use Ref instead')
+// ignore: unused_element
+typedef SyncApiClientRef = ProviderRef<SyncApiClient>;
+String _$syncHash() => r'3d68f99f26b1a3ad364d8154c42c86247cc0b157';
 
 /// See also [Sync].
 @ProviderFor(Sync)

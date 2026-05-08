@@ -1,29 +1,66 @@
 import 'dart:async';
 
-import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:planyr/features/auth/providers/auth_providers.dart';
+import 'package:planyr/features/board/providers/day_summary_provider.dart';
+import 'package:planyr/features/board/providers/weekly_board_provider.dart';
+import 'package:planyr/features/sync/data/board_deduper.dart';
+import 'package:planyr/features/sync/data/remote_change_applier.dart';
 import 'package:planyr/features/sync/data/sync_api_client.dart';
 import 'package:planyr/features/sync/domain/sync_status.dart';
 import 'package:planyr/shared/providers.dart';
 
 part 'sync_providers.g.dart';
 
+/// SyncApiClient as a Riverpod provider so tests can substitute a
+/// fake — needed for testing concurrency / race / retry behavior
+/// without hitting the real Lambda endpoints.
+@Riverpod(keepAlive: true)
+SyncApiClient syncApiClient(SyncApiClientRef ref) {
+  return SyncApiClient();
+}
+
 @Riverpod(keepAlive: true)
 class Sync extends _$Sync {
-  final _api = SyncApiClient();
+  SyncApiClient get _api => ref.read(syncApiClientProvider);
   Timer? _debounce;
+
+  /// In-flight syncNow Future (#83). Concurrent callers join the
+  /// same Future instead of starting parallel sync cycles that race
+  /// the cursor write at the end. Cleared in a `finally` so a sync
+  /// that throws still releases the guard and the next syncNow can
+  /// run.
+  Future<void>? _inFlight;
 
   @override
   ({SyncState status, String? lastError, DateTime? lastSyncTime}) build() {
     ref.onDispose(() => _debounce?.cancel());
+    // The signed-out → signed-in trigger lives in main.dart on the
+    // ProviderContainer so it fires regardless of whether anything
+    // has yet read syncProvider. Registering it here would race the
+    // first ref.watch(syncProvider) — sign-in could happen before
+    // Sync.build runs and the listener would never fire.
     return (status: SyncState.idle, lastError: null, lastSyncTime: null);
   }
 
   /// Run a full sync cycle: push local changes, pull remote.
-  Future<void> syncNow() async {
+  ///
+  /// Concurrent callers share the in-flight Future — the second
+  /// caller awaits the first caller's work rather than running its
+  /// own cycle.
+  Future<void> syncNow() {
+    final existing = _inFlight;
+    if (existing != null) return existing;
+    final future = _doSync();
+    _inFlight = future;
+    return future.whenComplete(() {
+      _inFlight = null;
+    });
+  }
+
+  Future<void> _doSync() async {
     final auth = ref.read(authProvider);
     if (auth.user == null || auth.tokens == null) return;
 
@@ -76,6 +113,35 @@ class Sync extends _$Sync {
         await _applyRemoteChanges(pullResult.changes);
       }
 
+      // ── Dedupe weekly boards ──
+      // Before sync, two devices launching offline can each create a
+      // board for the same week with different UUIDs. After pull we
+      // see them both locally; merge them deterministically and push
+      // the deletes so other devices converge too.
+      final dedupeDeletes = await BoardDeduper(
+        ref.read(planyrDatabaseProvider),
+        ref.read(tombstoneRepositoryProvider),
+      ).dedupeWeeklyBoards();
+      if (dedupeDeletes.isNotEmpty) {
+        await _api.push(
+          accessToken: accessToken,
+          deviceId: deviceId,
+          changes: dedupeDeletes,
+        );
+      }
+
+      // Drift's stream watchers wake the per-board UI providers
+      // (taskList, columnList, markersByBoard) automatically. But
+      // weeklyBoardProvider and daySummariesProvider are plain
+      // Future providers — they cache `weekStart → boardId` and
+      // marker aggregates respectively, and don't react to DB
+      // changes. After a pull or a dedupe the cached boardId can
+      // point at a board we just deleted (the user sees an empty
+      // grid until they navigate). Invalidate both so the next
+      // build re-resolves them.
+      ref.invalidate(weeklyBoardProvider);
+      ref.invalidate(daySummariesProvider);
+
       // Update sync cursor.
       final serverTime = DateTime.tryParse(pullResult.serverTime) ??
           DateTime.now().toUtc();
@@ -103,109 +169,23 @@ class Sync extends _$Sync {
     });
   }
 
-  /// Apply remote changes to the local database.
+  /// Cancel the debounce and run sync immediately. Awaitable, so
+  /// callers (e.g. app lifecycle paused/detached) can flush pending
+  /// writes before the process is suspended.
+  Future<void> flushPendingSync() async {
+    _debounce?.cancel();
+    _debounce = null;
+    await syncNow();
+  }
+
+  /// Apply remote changes to the local DB. Delegated to
+  /// [RemoteChangeApplier] so the LWW upsert logic is unit-testable
+  /// without HTTP / Riverpod plumbing.
   Future<void> _applyRemoteChanges(
     List<Map<String, dynamic>> changes,
   ) async {
-    final db = ref.read(planyrDatabaseProvider);
-
-    for (final change in changes) {
-      final table = change['table'] as String?;
-      final data = change['data'] as Map<String, dynamic>?;
-      final deleted = change['deleted'] as bool? ?? false;
-
-      if (table == null || data == null) continue;
-
-      if (deleted) {
-        await _deleteLocal(db, table, data);
-      } else {
-        // Skip boards that would create a week_start duplicate.
-        if (table == 'boards' && data['week_start'] != null) {
-          final ws = _toEpochSeconds('week_start', data['week_start']);
-          final existing = await db.customSelect(
-            'SELECT id FROM boards WHERE week_start = ?',
-            variables: [Variable(ws)],
-          ).get();
-          if (existing.isNotEmpty) continue;
-        }
-        await _upsertLocal(db, table, data);
-      }
-    }
-  }
-
-  // Columns that exist in Postgres but not in local SQLite.
-  static const _serverOnlyColumns = {
-    'deleted_at', 'user_id',
-  };
-
-  // Columns that are timestamps — Postgres returns ISO strings,
-  // but Drift/SQLite expects epoch seconds (integers).
-  static const _timestampColumns = {
-    'created_at', 'updated_at', 'completed_at', 'deadline',
-    'week_start', 'ended_at',
-  };
-
-  /// Convert a Postgres ISO timestamp string to epoch seconds
-  /// for SQLite storage. Returns the value unchanged if it's
-  /// already an int or null.
-  static dynamic _toEpochSeconds(String key, dynamic value) {
-    if (!_timestampColumns.contains(key)) return value;
-    if (value == null) return null;
-    if (value is int) return value;
-    if (value is String) {
-      final dt = DateTime.tryParse(value);
-      if (dt != null) return dt.millisecondsSinceEpoch ~/ 1000;
-    }
-    return value;
-  }
-
-  Future<void> _upsertLocal(
-    dynamic db,
-    String table,
-    Map<String, dynamic> data,
-  ) async {
-    // Strip server-only columns and convert timestamps.
-    final filtered = <String, dynamic>{};
-    for (final entry in data.entries) {
-      if (_serverOnlyColumns.contains(entry.key)) continue;
-      filtered[entry.key] = _toEpochSeconds(entry.key, entry.value);
-    }
-
-    // Build column list and values from the data map.
-    final columns = filtered.keys.toList();
-    final values = filtered.values.toList();
-    final placeholders = List.filled(columns.length, '?').join(', ');
-    final colStr = columns.join(', ');
-
-    // Use INSERT OR IGNORE — don't overwrite existing local data.
-    // Local is source of truth; pull only adds rows we don't have.
-    final sql = 'INSERT OR IGNORE INTO $table ($colStr) '
-        'VALUES ($placeholders)';
-
-    await (db as dynamic).customStatement(sql, values);
-  }
-
-  Future<void> _deleteLocal(
-    dynamic db,
-    String table,
-    Map<String, dynamic> data,
-  ) async {
-    final id = data['id'];
-    if (id != null) {
-      await (db as dynamic).customStatement(
-        'DELETE FROM $table WHERE id = ?',
-        [id],
-      );
-    } else if (table == 'task_tags') {
-      await (db as dynamic).customStatement(
-        'DELETE FROM task_tags WHERE task_id = ? AND tag_id = ?',
-        [data['task_id'], data['tag_id']],
-      );
-    } else if (table == 'series_tags') {
-      await (db as dynamic).customStatement(
-        'DELETE FROM series_tags WHERE series_id = ? AND tag_id = ?',
-        [data['series_id'], data['tag_id']],
-      );
-    }
+    await RemoteChangeApplier(
+      ref.read(planyrDatabaseProvider),
+    ).apply(changes);
   }
 }
