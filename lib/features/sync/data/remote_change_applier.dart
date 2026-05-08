@@ -40,6 +40,7 @@ class RemoteChangeApplier {
     'tasks': 'updated_at',
     'markers': 'updated_at',
     'task_notes': 'updated_at',
+    'subtasks': 'updated_at',
     'tags': 'updated_at',
     'recurring_series': 'updated_at',
   };
@@ -184,6 +185,8 @@ class RemoteChangeApplier {
           out.add(TableUpdate.onTable(_db.markers));
         case 'task_notes':
           out.add(TableUpdate.onTable(_db.taskNotes));
+        case 'subtasks':
+          out.add(TableUpdate.onTable(_db.subtasks));
         case 'tags':
           out.add(TableUpdate.onTable(_db.tags));
         case 'recurring_series':

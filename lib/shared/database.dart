@@ -89,6 +89,23 @@ class TaskNotes extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Checklist items belonging to a task (#80). Subtasks are dumb on
+/// purpose: title + done + position. No own day-markers, tags, notes,
+/// or recurrence — they live entirely inside their parent task.
+@DataClassName('SubtaskRow')
+class Subtasks extends Table {
+  TextColumn get id => text()();
+  TextColumn get taskId => text().references(Tasks, #id)();
+  TextColumn get title => text()();
+  BoolColumn get done => boolean().withDefault(const Constant(false))();
+  IntColumn get position => integer()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DataClassName('RecurringSeriesRow')
 class RecurringSeriesTable extends Table {
   TextColumn get id => text()();
@@ -106,6 +123,12 @@ class RecurringSeriesTable extends Table {
   // means tag edits to existing series never push (#52).
   DateTimeColumn get updatedAt => dateTime().nullable()();
   DateTimeColumn get endedAt => dateTime().nullable()();
+  // Subtask template for recurring series (#80). JSON-encoded list
+  // of {title, position}. Each materialized instance gets a fresh
+  // copy with all items unchecked. Series-level edits (this/all
+  // prompt) write back here so future instances pick up the change.
+  TextColumn get subtasksTemplate =>
+      text().withDefault(const Constant('[]'))();
 
   @override
   String get tableName => 'recurring_series';
@@ -187,6 +210,7 @@ class DeletedRecords extends Table {
   Tasks,
   Markers,
   TaskNotes,
+  Subtasks,
   Tags,
   TaskTags,
   RecurringSeriesTable,
@@ -200,7 +224,7 @@ class PlanyrDatabase extends _$PlanyrDatabase {
   PlanyrDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 14;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -358,6 +382,19 @@ class PlanyrDatabase extends _$PlanyrDatabase {
         await customStatement(
           'UPDATE recurring_series SET updated_at = created_at '
           'WHERE updated_at IS NULL',
+        );
+      }
+      if (from < 15) {
+        // Subtasks table for #80. New table; nothing to backfill.
+        await migrator.createTable(subtasks);
+        // recurring_series.subtasks_template — JSON list of
+        // {title, position} that materialization spawns into the
+        // new instance's subtasks table. Default '[]' for existing
+        // series since none of them had subtasks before this column
+        // existed.
+        await customStatement(
+          'ALTER TABLE recurring_series ADD COLUMN '
+          "subtasks_template TEXT NOT NULL DEFAULT '[]'",
         );
       }
     },

@@ -29,6 +29,7 @@ SYNCABLE_TABLES = {
     "tasks":            ("tasks",            "id", True),
     "markers":          ("markers",          "id", False),
     "task_notes":       ("task_notes",       "id", False),
+    "subtasks":         ("subtasks",         "id", False),
     "task_tags":         None,  # composite key, handled separately
     "recurring_series": ("recurring_series", "id", True),
     "series_tags":       None,  # composite key, handled separately
@@ -58,13 +59,17 @@ TABLE_COLUMNS = {
     "task_notes": [
         "id", "task_id", "content", "created_at", "updated_at",
     ],
+    "subtasks": [
+        "id", "task_id", "title", "done", "position",
+        "created_at", "updated_at",
+    ],
     "tags": [
         "id", "name", "color", "position", "created_at", "updated_at",
     ],
     "recurring_series": [
         "id", "title", "description", "priority", "recurrence_rule",
         "is_event", "scheduled_time", "created_at", "updated_at",
-        "ended_at",
+        "ended_at", "subtasks_template",
     ],
 }
 
@@ -121,7 +126,7 @@ def lambda_handler(event, context):
     _TABLE_ORDER = {
         "tags": 0, "boards": 1, "board_columns": 2,
         "recurring_series": 3, "tasks": 4, "markers": 5,
-        "task_notes": 6, "task_tags": 7, "series_tags": 8,
+        "task_notes": 6, "subtasks": 6, "task_tags": 7, "series_tags": 8,
     }
     changes.sort(key=lambda c: _TABLE_ORDER.get(c.get("table", ""), 99))
 
@@ -232,6 +237,7 @@ _TIMESTAMP_COL = {
     "tasks": "updated_at",
     "markers": "updated_at",
     "task_notes": "updated_at",
+    "subtasks": "updated_at",
     "tags": "updated_at",
     "recurring_series": "updated_at",
     # board_columns has no timestamp — always upsert.
@@ -261,6 +267,7 @@ _PARENT_REFS = {
     "markers":       ("board_id",  "boards"),
     "board_columns": ("board_id",  "boards"),
     "task_notes":    ("task_id",   "tasks"),
+    "subtasks":      ("task_id",   "tasks"),
     "task_tags":     ("task_id",   "tasks"),
     "series_tags":   ("series_id", "recurring_series"),
 }
@@ -408,7 +415,7 @@ def _coerce_value(col, value):
             return None
         return datetime.fromtimestamp(value, tz=timezone.utc)
     # SQLite booleans arrive as 0/1 integers.
-    if col in ("archived", "is_event") and isinstance(value, int):
+    if col in ("archived", "is_event", "done") and isinstance(value, int):
         return bool(value)
     return value
 

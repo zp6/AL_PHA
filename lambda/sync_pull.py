@@ -53,7 +53,7 @@ PULL_TABLES = [
         "query": """
             SELECT id, title, description, priority, recurrence_rule,
                    is_event, scheduled_time, created_at, updated_at,
-                   ended_at, deleted_at
+                   ended_at, subtasks_template, deleted_at
             FROM recurring_series
             WHERE user_id = %s AND synced_at > %s
         """,
@@ -88,6 +88,16 @@ PULL_TABLES = [
             FROM task_notes tn
             JOIN tasks t ON tn.task_id = t.id
             WHERE t.user_id = %s AND tn.synced_at > %s
+        """,
+    },
+    {
+        "name": "subtasks",
+        "query": """
+            SELECT s.id, s.task_id, s.title, s.done, s.position,
+                   s.created_at, s.updated_at, s.deleted_at
+            FROM subtasks s
+            JOIN tasks t ON s.task_id = t.id
+            WHERE t.user_id = %s AND s.synced_at > %s
         """,
     },
     {

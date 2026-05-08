@@ -94,7 +94,7 @@ class ChangeTracker {
       columns: [
         'id', 'title', 'description', 'priority', 'recurrence_rule',
         'is_event', 'scheduled_time', 'created_at', 'updated_at',
-        'ended_at',
+        'ended_at', 'subtasks_template',
       ],
     ));
 
@@ -130,6 +130,18 @@ class ChangeTracker {
       sinceEpoch: sinceEpoch,
       columns: [
         'id', 'task_id', 'content', 'created_at', 'updated_at',
+      ],
+    ));
+
+    // Subtasks (#80) — same shape as task_notes; child of tasks,
+    // own per-row updated_at, scanned directly.
+    changes.addAll(await _queryTable(
+      tableName: 'subtasks',
+      timestampColumn: 'updated_at',
+      sinceEpoch: sinceEpoch,
+      columns: [
+        'id', 'task_id', 'title', 'done', 'position',
+        'created_at', 'updated_at',
       ],
     ));
 
