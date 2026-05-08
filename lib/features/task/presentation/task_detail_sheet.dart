@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:planyr/features/task/domain/task.dart';
+import 'package:planyr/features/task/domain/task_state.dart';
 import 'package:planyr/features/task/domain/recurrence.dart';
 import 'package:planyr/features/tag/domain/tag.dart';
 import 'package:planyr/features/tag/domain/tag_palette.dart';
+import 'package:planyr/features/task/presentation/subtask_section.dart';
 import 'package:planyr/features/task/presentation/task_notes_section.dart';
 
 enum _SeriesChoice { thisOne, all }
@@ -609,6 +611,14 @@ class _TaskDetailSheetState extends State<TaskDetailSheet> {
                 border: OutlineInputBorder(),
                 alignLabelWithHint: true,
               ),
+            ),
+            const SizedBox(height: 12),
+
+            // Subtasks (#80)
+            SubtaskSection(
+              taskId: widget.task.id,
+              isLocked: widget.task.state == TaskState.wontDo ||
+                  widget.task.state == TaskState.cancelled,
             ),
             const SizedBox(height: 12),
 

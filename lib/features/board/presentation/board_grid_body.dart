@@ -29,6 +29,7 @@ import 'package:planyr/features/task/domain/task_sort.dart';
 import 'package:planyr/features/task/domain/task_state.dart';
 import 'package:planyr/features/task/presentation/task_detail_sheet.dart';
 import 'package:planyr/features/preferences/providers/preferences_providers.dart';
+import 'package:planyr/features/task/providers/subtask_providers.dart';
 import 'package:planyr/features/task/providers/task_providers.dart';
 import 'package:planyr/shared/week_utils.dart';
 
@@ -1272,7 +1273,7 @@ class _TagFilterChip extends StatelessWidget {
   }
 }
 
-class BoardRow extends StatelessWidget {
+class BoardRow extends ConsumerWidget {
   final String boardId;
   final Task task;
   final List<BoardColumn> columns;
@@ -1295,10 +1296,21 @@ class BoardRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isStrikethrough =
         task.state == TaskState.cancelled || task.state == TaskState.wontDo;
     final theme = Theme.of(context);
+    // Subtask count "3/5" badge (#80) — same style as event time
+    // (labelSmall, alpha 0.5 / 0.3 strikethrough). Hidden if zero.
+    final subtasksAsync = ref.watch(subtasksByTaskProvider(task.id));
+    final subtaskBadge = subtasksAsync.maybeWhen(
+      data: (items) {
+        if (items.isEmpty) return null;
+        final done = items.where((s) => s.done).length;
+        return '$done/${items.length}';
+      },
+      orElse: () => null,
+    );
 
     return GestureDetector(
       onTap: onTap,
@@ -1388,6 +1400,18 @@ class BoardRow extends StatelessWidget {
                         padding: const EdgeInsets.only(left: 4),
                         child: Text(
                           _utcTimeToLocal(task.scheduledTime!),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: isStrikethrough ? 0.3 : 0.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (subtaskBadge != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: Text(
+                          subtaskBadge,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurface.withValues(
                               alpha: isStrikethrough ? 0.3 : 0.5,
