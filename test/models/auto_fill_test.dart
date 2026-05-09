@@ -1141,6 +1141,169 @@ void main() {
     });
   });
 
+  group('in-progress (/) carries forward to today (#88)', () {
+    test('past-day / on current week + no x → today gets a fresh dot, '
+        'past / preserved', () async {
+      // Reproduces the test2 scenario observed on 2026-05-09 Sat:
+      //   Phase C's flagInProgressForToday wrote / on Fri (pos 4)
+      //   when the user toggled a subtask. The next morning (Sat,
+      //   pos 5) the daily catch-up didn't drop a dot on today,
+      //   leaving the row visually-stuck on Friday's /.
+      const boardId = 'this-week';
+      const taskId = 'test2';
+
+      // Seed a CURRENT-week board so the carry-forward target is
+      // today's column (not next week). seedWeeklyBoard uses
+      // startOfWeek(now) for weekStart so the autoFill's
+      // boardWeekStart == currentWeekStart check passes.
+      final colIds = await seedWeeklyBoard(boardId: boardId);
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'test2',
+        position: 0,
+        createdAt: DateTime.now().toUtc(),
+      ));
+
+      // Place / on a past-day column. Pick the column right before
+      // today. Skip the test on Mon (no past) since there's no past
+      // day to put / on.
+      final now = DateTime.now();
+      final todayPos = (now.weekday - DateTime.monday + 7) % 7;
+      if (todayPos == 0) return;
+      final slashPos = todayPos - 1;
+      await seedMarker(
+        taskId: taskId,
+        columnId: colIds[slashPos],
+        boardId: boardId,
+        symbol: MarkerSymbol.slash,
+      );
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: boardId);
+
+      final markerRepo = container.read(markerRepositoryProvider);
+
+      // Past / preserved (history of "I started this").
+      final past = await markerRepo.get(taskId, colIds[slashPos]);
+      expect(past?.symbol, MarkerSymbol.slash,
+          reason: 'past-day / represents real work — never rewritten '
+              'to > by the catch-up');
+
+      // Today gets a fresh dot.
+      final today = await markerRepo.get(taskId, colIds[todayPos]);
+      expect(today?.symbol, MarkerSymbol.dot,
+          reason: 'in-progress task on a past day + no done marker '
+              'must carry forward to today');
+
+      // Migration column stays empty — this is current-week
+      // carry-forward, not next-week migration.
+      final migCol = await markerRepo.get(taskId, colIds[7]);
+      expect(migCol, isNull);
+    });
+
+    test('past / + x in the same week → today does NOT get a dot '
+        '(sticky-done via #72 still applies)', () async {
+      const boardId = 'this-week';
+      const taskId = 'test2-done';
+
+      final colIds = await seedWeeklyBoard(boardId: boardId);
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'test2-done',
+        position: 0,
+        createdAt: DateTime.now().toUtc(),
+      ));
+
+      final now = DateTime.now();
+      final todayPos = (now.weekday - DateTime.monday + 7) % 7;
+      if (todayPos < 2) return;
+      const slashPos = 0;
+      const donePos = 1;
+
+      await seedMarker(
+        taskId: taskId,
+        columnId: colIds[slashPos],
+        boardId: boardId,
+        symbol: MarkerSymbol.slash,
+      );
+      await seedMarker(
+        taskId: taskId,
+        columnId: colIds[donePos],
+        boardId: boardId,
+        symbol: MarkerSymbol.x,
+      );
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: boardId);
+
+      final markerRepo = container.read(markerRepositoryProvider);
+      final today = await markerRepo.get(taskId, colIds[todayPos]);
+      expect(today, isNull,
+          reason: 'completed-row guard from #72 trumps the slash '
+              'carry-forward — done is sticky');
+    });
+
+    test('past-WEEK board with only / → task migrates to current '
+        'week (Mon dot via #71)', () async {
+      const lastBoardId = 'last-week';
+      const newBoardId = 'this-week';
+      const taskId = 'in-progress-task';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+      final newColIds = await seedWeeklyBoard(
+        boardId: newBoardId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'in-progress-task',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+      // Only marker is / on Wed (pos 2) of last week.
+      await seedMarker(
+        taskId: taskId,
+        columnId: lastColIds[2],
+        boardId: lastBoardId,
+        symbol: MarkerSymbol.slash,
+      );
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: lastBoardId);
+
+      final newTasks = await taskRepo.getByBoard(newBoardId);
+      final migrated = newTasks.firstWhere(
+        (t) => t.title == 'in-progress-task',
+        orElse: () => throw StateError('expected a migration'),
+      );
+      final markerRepo = container.read(markerRepositoryProvider);
+      final mon = await markerRepo.get(migrated.id, newColIds[0]);
+      expect(mon?.symbol, MarkerSymbol.dot,
+          reason: 'past-week / triggers full migration; per #71 the '
+              'dot lands on Monday of the new week');
+
+      final past = await markerRepo.get(taskId, lastColIds[2]);
+      expect(past?.symbol, MarkerSymbol.slash);
+    });
+  });
+
   group('dedup is robust to stale migratedFromBoardId (#70 H2)', () {
     test('existing migration on target with stale '
         'migratedFromBoardId still blocks a duplicate when the same '

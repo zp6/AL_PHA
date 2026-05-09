@@ -653,6 +653,17 @@ class MarkerActions {
         .toSet();
     final migratedTaskIds = <String>{};
     final taskDotPositions = <String, Set<int>>{};
+    // #88: a / on a past day is "started but not done." Without
+    // this set, a task whose only past-week marker is / would never
+    // qualify for carry-forward and the row would visually-stuck on
+    // whichever day got the slash. Phase C's flagInProgressForToday
+    // (subtask hook) is the most common writer; manual radial-menu
+    // / cycle paths reach here too.
+    //
+    // Important: we DON'T rewrite the past / itself. Unlike a dot
+    // (which represents "scheduled but not done" and is correctly
+    // rewritten to >), a / represents real work — preserve it.
+    final pastSlashTaskIds = <String>{};
 
     for (final col in pastDayColumns) {
       // Only DOT markers migrate. Event markers (the open-circle ○
@@ -704,11 +715,37 @@ class MarkerActions {
             .putIfAbsent(marker.taskId, () => {})
             .add(col.position);
       }
+
+      // #88: separately collect tasks with a / on this past column.
+      // Same task-eligibility checks (orphan / recurring / event /
+      // completed) but no marker rewrite — the / is preserved.
+      final slashesInCol = allMarkers.where(
+        (m) =>
+            m.columnId == col.id &&
+            m.symbol == MarkerSymbol.slash,
+      );
+      for (final marker in slashesInCol) {
+        if (completedTaskIds.contains(marker.taskId)) continue;
+        final task = allTasks
+            .where((t) => t.id == marker.taskId)
+            .firstOrNull;
+        if (task == null) continue;
+        if (task.isRecurring) continue;
+        if (task.isEvent) continue;
+        pastSlashTaskIds.add(marker.taskId);
+      }
     }
 
     final isPastWeek = boardWeekStart.isBefore(currentWeekStart);
 
-    if (migratedTaskIds.isEmpty) return;
+    // Tasks needing carry-forward attention: those whose past dots
+    // got rewritten to > AND those with a past / (still in progress).
+    final candidateTaskIds = {
+      ...migratedTaskIds,
+      ...pastSlashTaskIds,
+    };
+
+    if (candidateTaskIds.isEmpty) return;
 
     final updatedMarkers = await markerRepo.getByBoard(boardId);
 
@@ -717,7 +754,7 @@ class MarkerActions {
     );
 
     final tasksToMigrate = <String>{};
-    for (final taskId in migratedTaskIds) {
+    for (final taskId in candidateTaskIds) {
       final hasFutureDot = futureDayColumns.any((col) {
         return updatedMarkers.any(
           (m) =>
@@ -843,24 +880,27 @@ class MarkerActions {
       // #71: drop one dot at pos 0 (Mon) regardless of source
       // position. Same rationale as _migrateTaskToNextWeek above —
       // see that comment for why the source position is unreliable.
-      final positions = taskDotPositions[taskId];
-      if (positions != null && positions.isNotEmpty) {
-        final targetColumns = await columnRepo.getByBoard(targetBoardId);
-        final firstDayCol = targetColumns
-            .where((c) => c.type == ColumnType.date && c.position == 0)
-            .firstOrNull;
-        if (firstDayCol != null) {
-          await markerRepo.set(
-            Marker(
-              id: _uuid.v4(),
-              taskId: newTaskId,
-              columnId: firstDayCol.id,
-              boardId: targetBoardId,
-              symbol: markerSymbol,
-              updatedAt: now,
-            ),
-          );
-        }
+      // Pre-#88 this was gated on `taskDotPositions[taskId]` being
+      // non-empty, but #88 brought slash-only tasks into the
+      // migration path (no dot conversions → empty positions map),
+      // and a migrated task with no dot on the new week is just a
+      // row with no schedule. Always drop the Mon dot for any task
+      // we migrate.
+      final targetColumns = await columnRepo.getByBoard(targetBoardId);
+      final firstDayCol = targetColumns
+          .where((c) => c.type == ColumnType.date && c.position == 0)
+          .firstOrNull;
+      if (firstDayCol != null) {
+        await markerRepo.set(
+          Marker(
+            id: _uuid.v4(),
+            taskId: newTaskId,
+            columnId: firstDayCol.id,
+            boardId: targetBoardId,
+            symbol: markerSymbol,
+            updatedAt: now,
+          ),
+        );
       }
     }
 
