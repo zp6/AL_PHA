@@ -943,6 +943,10 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
     return ReorderableListView.builder(
       itemCount: items.length,
       buildDefaultDragHandles: false,
+      // Clear the stacked FAB pair (Add event + Add task) so the
+      // last row's right-edge text (event time, subtask "3/5" badge)
+      // can scroll above the buttons. ~104px stack + 16px margin.
+      padding: const EdgeInsets.only(bottom: 120),
       proxyDecorator: (child, index, animation) {
         return AnimatedBuilder(
           animation: animation,
