@@ -196,6 +196,81 @@ class MarkerActions {
     _scheduleSync();
   }
 
+  /// Marks the parent task as done (#91) — one-tap shortcut from
+  /// the SubtaskSection's "Mark task as done" button. Picks the
+  /// target column intelligently:
+  ///
+  /// - Current-week board: today's column.
+  /// - Past or future-week board: the latest day-column that
+  ///   already has a marker for this task; fall back to the last
+  ///   day-column (Sun) if the row has no markers.
+  ///
+  /// Then calls setMarker(symbol: x) so _autoFillDoneEarly fires —
+  /// past > becomes <, future • becomes <. Same end-state as the
+  /// user cycling to ✓ via the radial menu, just one tap from the
+  /// detail sheet.
+  Future<void> markTaskDone({
+    required String boardId,
+    required String taskId,
+  }) async {
+    final boardRepo = _ref.read(boardRepositoryProvider);
+    final columnRepo = _ref.read(columnRepositoryProvider);
+    final markerRepo = _ref.read(markerRepositoryProvider);
+    final firstDay =
+        _ref.read(preferencesProvider).firstDayOfWeek;
+
+    final board = await boardRepo.getById(boardId);
+    if (board == null) return;
+    final boardWeekStart = board.weekStart ??
+        startOfWeek(board.createdAt, firstDay: firstDay);
+    final currentWeekStart =
+        startOfWeek(DateTime.now(), firstDay: firstDay);
+
+    final columns = await columnRepo.getByBoard(boardId);
+    final dayColumns = columns
+        .where((c) => c.type == ColumnType.date)
+        .toList()
+      ..sort((a, b) => a.position.compareTo(b.position));
+    if (dayColumns.isEmpty) return;
+
+    String? targetColumnId;
+    if (boardWeekStart == currentWeekStart) {
+      final todayOffset =
+          (DateTime.now().weekday - firstDay + 7) % 7;
+      targetColumnId = dayColumns
+          .where((c) => c.position == todayOffset)
+          .firstOrNull
+          ?.id;
+    } else {
+      // Past / future week: find the latest day-column with a
+      // marker for this task. Fall back to the last day-column
+      // (typically Sun) if no markers exist.
+      final markers = await markerRepo.getByBoard(boardId);
+      final taskMarkerColIds = markers
+          .where((m) => m.taskId == taskId)
+          .map((m) => m.columnId)
+          .toSet();
+      var bestPosition = -1;
+      String? bestId;
+      for (final col in dayColumns) {
+        if (taskMarkerColIds.contains(col.id) &&
+            col.position > bestPosition) {
+          bestPosition = col.position;
+          bestId = col.id;
+        }
+      }
+      targetColumnId = bestId ?? dayColumns.last.id;
+    }
+
+    if (targetColumnId == null) return;
+    await setMarker(
+      boardId: boardId,
+      taskId: taskId,
+      columnId: targetColumnId,
+      symbol: MarkerSymbol.x,
+    );
+  }
+
   /// Auto-progress hook for #80. Called from the subtask UI when
   /// the user toggles a subtask. If the parent task isn't already
   /// resolved (✓ / <), drop a `/` (in-progress) on today's column —

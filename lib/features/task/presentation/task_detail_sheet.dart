@@ -619,7 +619,9 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
             // Subtasks (#80)
             SubtaskSection(
               taskId: widget.task.id,
+              boardId: widget.task.boardId,
               seriesId: widget.task.seriesId,
+              isEvent: widget.task.isEvent,
               isLocked: widget.task.state == TaskState.wontDo ||
                   widget.task.state == TaskState.cancelled,
               onToggled: (_) {

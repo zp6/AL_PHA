@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:planyr/features/marker/providers/marker_providers.dart';
 import 'package:planyr/features/task/domain/subtask.dart';
 import 'package:planyr/features/task/providers/subtask_providers.dart';
 import 'package:planyr/shared/providers.dart';
@@ -20,7 +21,17 @@ import 'package:planyr/shared/providers.dart';
 /// hidden, and "Add subtask" is hidden.
 class SubtaskSection extends ConsumerStatefulWidget {
   final String taskId;
+
+  /// Board id of the parent task. Needed for the #91 "Mark task as
+  /// done" shortcut: MarkerActions.markTaskDone resolves today's
+  /// column from the board's weekStart.
+  final String boardId;
+
   final bool isLocked;
+
+  /// True when the parent task is an event. Affects only the
+  /// "Mark task as done" button's label ("Mark event as done").
+  final bool isEvent;
 
   /// Series id when the parent task is part of a recurring series.
   /// When non-null, mutations (add/rename/delete) prompt
@@ -37,7 +48,9 @@ class SubtaskSection extends ConsumerStatefulWidget {
   const SubtaskSection({
     super.key,
     required this.taskId,
+    required this.boardId,
     this.isLocked = false,
+    this.isEvent = false,
     this.seriesId,
     this.onToggled,
   });
@@ -267,6 +280,33 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
                     ),
                   ),
                 ],
+              ),
+            ),
+          // #91: when every subtask is done, surface a one-tap
+          // shortcut to mark the parent task as complete. Hidden
+          // when there are zero subtasks, when any subtask is
+          // unchecked, or when the parent is locked (wontDo /
+          // cancelled).
+          if (!widget.isLocked &&
+              items.isNotEmpty &&
+              items.every((s) => s.done))
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 4, right: 4),
+              child: OutlinedButton.icon(
+                onPressed: () async {
+                  await ref
+                      .read(markerActionsProvider)
+                      .markTaskDone(
+                        boardId: widget.boardId,
+                        taskId: widget.taskId,
+                      );
+                },
+                icon: const Icon(Icons.check, size: 18),
+                label: Text(
+                  widget.isEvent
+                      ? 'Mark event as done'
+                      : 'Mark task as done',
+                ),
               ),
             ),
         ],

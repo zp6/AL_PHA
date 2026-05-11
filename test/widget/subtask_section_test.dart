@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:planyr/features/column/domain/column_type.dart';
+import 'package:planyr/features/marker/domain/marker_symbol.dart';
 import 'package:planyr/features/task/data/subtask_repository.dart';
 import 'package:planyr/features/task/domain/subtask.dart';
 import 'package:planyr/features/task/domain/task_state.dart';
@@ -15,6 +17,7 @@ import '../helpers/helpers.dart';
 
 void main() {
   const taskId = 'task-1';
+  const boardId = 'board-1';
   const uuid = Uuid();
 
   Future<ProviderContainer> pumpSection(
@@ -22,12 +25,16 @@ void main() {
     bool isLocked = false,
   }) async {
     final container = await tester.pumpApp(
-      SubtaskSection(taskId: taskId, isLocked: isLocked),
+      SubtaskSection(
+        taskId: taskId,
+        boardId: boardId,
+        isLocked: isLocked,
+      ),
     );
-    await seedBoard(container, board: makeBoard(id: 'board-1'));
+    await seedBoard(container, board: makeBoard(id: boardId));
     await seedTask(
       container,
-      task: makeTask(id: taskId, boardId: 'board-1'),
+      task: makeTask(id: taskId, boardId: boardId),
     );
     await tester.pumpAndSettle();
     return container;
@@ -118,13 +125,14 @@ void main() {
     final container = await tester.pumpApp(
       SubtaskSection(
         taskId: taskId,
+        boardId: boardId,
         onToggled: (s) => toggled = s,
       ),
     );
-    await seedBoard(container, board: makeBoard(id: 'board-1'));
+    await seedBoard(container, board: makeBoard(id: boardId));
     await seedTask(
       container,
-      task: makeTask(id: taskId, boardId: 'board-1'),
+      task: makeTask(id: taskId, boardId: boardId),
     );
     final repo = container.read(subtaskRepositoryProvider);
     await seedSubtask(repo, title: 'item', position: 0);
@@ -147,16 +155,17 @@ void main() {
           // the section just gets isLocked=true here.
           return const SubtaskSection(
             taskId: taskId,
+            boardId: boardId,
             isLocked: true,
           );
         }),
       );
-      await seedBoard(container, board: makeBoard(id: 'board-1'));
+      await seedBoard(container, board: makeBoard(id: boardId));
       await seedTask(
         container,
         task: makeTask(
           id: taskId,
-          boardId: 'board-1',
+          boardId: boardId,
           state: TaskState.wontDo,
         ),
       );
@@ -164,4 +173,96 @@ void main() {
       expect(find.text('Add subtask'), findsNothing);
     });
   });
+
+  group("inline 'Mark task as done' button (#91)", () {
+    testWidgets('hidden when there are no subtasks', (tester) async {
+      await pumpSection(tester);
+      expect(find.text('Mark task as done'), findsNothing);
+    });
+
+    testWidgets('hidden when at least one subtask is unchecked',
+        (tester) async {
+      final container = await pumpSection(tester);
+      final repo = container.read(subtaskRepositoryProvider);
+      await seedSubtask(repo, title: 'a', position: 0, done: true);
+      await seedSubtask(repo, title: 'b', position: 1);
+      await tester.pumpAndSettle();
+      expect(find.text('Mark task as done'), findsNothing);
+    });
+
+    testWidgets('visible when every subtask is done', (tester) async {
+      final container = await pumpSection(tester);
+      final repo = container.read(subtaskRepositoryProvider);
+      await seedSubtask(repo, title: 'a', position: 0, done: true);
+      await seedSubtask(repo, title: 'b', position: 1, done: true);
+      await tester.pumpAndSettle();
+      expect(find.text('Mark task as done'), findsOneWidget);
+    });
+
+    testWidgets('hidden when isLocked even if all subtasks done',
+        (tester) async {
+      final container = await pumpSection(tester, isLocked: true);
+      final repo = container.read(subtaskRepositoryProvider);
+      await seedSubtask(repo, title: 'a', position: 0, done: true);
+      await tester.pumpAndSettle();
+      expect(find.text('Mark task as done'), findsNothing);
+    });
+
+    testWidgets('tapping the button drops x on today\'s column '
+        '(current-week board)', (tester) async {
+      // Real wall-clock today + a board whose weekStart matches
+      // startOfWeek(now) so MarkerActions.markTaskDone treats it
+      // as current week.
+      final container = await tester.pumpApp(
+        const SubtaskSection(
+          taskId: taskId,
+          boardId: boardId,
+        ),
+      );
+      await seedBoard(
+        container,
+        board: makeBoard(id: boardId).copyWith(
+          weekStart: _startOfThisWeek(),
+        ),
+      );
+      await seedTask(
+        container,
+        task: makeTask(id: taskId, boardId: boardId),
+      );
+      // Seed 7 day-columns with the right positions so markTaskDone
+      // can find today's column.
+      for (var i = 0; i < 7; i++) {
+        await seedColumn(
+          container,
+          column: makeColumn(
+            id: 'col-$i',
+            boardId: boardId,
+            position: i,
+            type: ColumnType.date,
+          ),
+        );
+      }
+      final repo = container.read(subtaskRepositoryProvider);
+      await seedSubtask(repo, title: 'a', position: 0, done: true);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Mark task as done'));
+      await tester.pumpAndSettle();
+
+      final todayOffset =
+          (DateTime.now().weekday - DateTime.monday + 7) % 7;
+      final marker = await container
+          .read(markerRepositoryProvider)
+          .get(taskId, 'col-$todayOffset');
+      expect(marker?.symbol, MarkerSymbol.x,
+          reason: 'markTaskDone drops ✓ on today\'s column');
+    });
+  });
+}
+
+DateTime _startOfThisWeek() {
+  final now = DateTime.now();
+  final diff = (now.weekday - DateTime.monday + 7) % 7;
+  final mon = DateTime(now.year, now.month, now.day - diff);
+  return DateTime.utc(mon.year, mon.month, mon.day);
 }
