@@ -7,6 +7,7 @@ import 'package:planyr/features/column/domain/column_type.dart';
 import 'package:planyr/features/column/domain/weekly_columns.dart';
 import 'package:planyr/features/marker/domain/marker.dart';
 import 'package:planyr/features/marker/domain/marker_symbol.dart';
+import 'package:planyr/features/task/domain/subtask.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/features/task/domain/task_state.dart';
 import 'package:planyr/features/auth/providers/auth_providers.dart';
@@ -365,6 +366,34 @@ class MarkerActions {
     }
   }
 
+  /// Copies subtasks from one task to another, preserving checked
+  /// state (#89). Each copy gets a fresh uuid — the source row still
+  /// exists on the old board, so reusing the id would collide.
+  ///
+  /// Done-state is preserved per the #80 spec: "checklist carries
+  /// with the task; checked-state preserved (so you can see what
+  /// you got done before you ran out of time)."
+  Future<void> _copySubtasks(
+    String sourceTaskId,
+    String destTaskId,
+  ) async {
+    final repo = _ref.read(subtaskRepositoryProvider);
+    final source = await repo.getByTask(sourceTaskId);
+    if (source.isEmpty) return;
+    final now = DateTime.now().toUtc();
+    for (final s in source) {
+      await repo.create(Subtask(
+        id: _uuid.v4(),
+        taskId: destTaskId,
+        title: s.title,
+        done: s.done,
+        position: s.position,
+        createdAt: now,
+        updatedAt: now,
+      ));
+    }
+  }
+
   Future<bool> _isMigrationColumn(String boardId, String columnId) async {
     final columnRepo = _ref.read(columnRepositoryProvider);
     final columns = await columnRepo.getByBoard(boardId);
@@ -489,6 +518,7 @@ class MarkerActions {
       ),
     );
     await _copyTags(task.id, newTaskId);
+    await _copySubtasks(task.id, newTaskId);
 
     final markerSymbol =
         MarkerSymbol.defaultFor(isEvent: task.isEvent);
@@ -872,6 +902,7 @@ class MarkerActions {
         ),
       );
       await _copyTags(task.id, newTaskId);
+      await _copySubtasks(task.id, newTaskId);
       nextPosition++;
       didMigrate = true;
 

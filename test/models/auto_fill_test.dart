@@ -9,6 +9,7 @@ import 'package:planyr/features/column/domain/board_column.dart';
 import 'package:planyr/features/column/domain/column_type.dart';
 import 'package:planyr/features/marker/domain/marker.dart';
 import 'package:planyr/features/marker/domain/marker_symbol.dart';
+import 'package:planyr/features/task/domain/subtask.dart';
 import 'package:planyr/features/marker/providers/marker_providers.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/shared/database.dart';
@@ -1301,6 +1302,186 @@ void main() {
 
       final past = await markerRepo.get(taskId, lastColIds[2]);
       expect(past?.symbol, MarkerSymbol.slash);
+    });
+  });
+
+  group('subtasks carry forward on migration (#89)', () {
+    test('autoFillMissedDays migration copies subtasks with '
+        'preserved checked state', () async {
+      const lastBoardId = 'last-week';
+      const newBoardId = 'this-week';
+      const taskId = 'task-with-subtasks';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+      await seedWeeklyBoard(
+        boardId: newBoardId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'task-with-subtasks',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+      await seedMarker(
+        taskId: taskId,
+        columnId: lastColIds[2],
+        boardId: lastBoardId,
+        symbol: MarkerSymbol.dot,
+      );
+
+      // Seed 3 subtasks — two unchecked, one done.
+      final subtaskRepo = container.read(subtaskRepositoryProvider);
+      final t0 = DateTime.utc(2026, 5, 4);
+      await subtaskRepo.create(Subtask(
+        id: 'st-a', taskId: taskId, title: 'a',
+        done: true, position: 0, createdAt: t0, updatedAt: t0,
+      ));
+      await subtaskRepo.create(Subtask(
+        id: 'st-b', taskId: taskId, title: 'b',
+        position: 1, createdAt: t0, updatedAt: t0,
+      ));
+      await subtaskRepo.create(Subtask(
+        id: 'st-c', taskId: taskId, title: 'c',
+        position: 2, createdAt: t0, updatedAt: t0,
+      ));
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: lastBoardId);
+
+      // Migrated copy on the new board.
+      final newTasks = await taskRepo.getByBoard(newBoardId);
+      final migrated = newTasks.firstWhere(
+        (t) => t.title == 'task-with-subtasks',
+        orElse: () => throw StateError('expected a migration'),
+      );
+
+      // Subtasks copied with titles, positions, AND done state.
+      final copied = await subtaskRepo.getByTask(migrated.id);
+      expect(copied.map((s) => s.title), ['a', 'b', 'c']);
+      expect(copied.map((s) => s.done), [true, false, false],
+          reason: 'preserve done-state so the user sees what they '
+              'got done before running out of time (#80 spec)');
+
+      // Copies have new uuids — never reuse the source ids.
+      expect(copied.map((s) => s.id).toSet(),
+          isNot(contains('st-a')));
+
+      // Source task's subtasks are untouched.
+      final source = await subtaskRepo.getByTask(taskId);
+      expect(source, hasLength(3));
+      expect(source.map((s) => s.id),
+          containsAll(['st-a', 'st-b', 'st-c']));
+    });
+
+    test('task with no subtasks migrates cleanly — no crash, no '
+        'spurious rows', () async {
+      const lastBoardId = 'last-week';
+      const newBoardId = 'this-week';
+      const taskId = 'no-subtasks';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+      await seedWeeklyBoard(
+        boardId: newBoardId,
+        createdAt: DateTime.now(),
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'no-subtasks',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+      await seedMarker(
+        taskId: taskId,
+        columnId: lastColIds[2],
+        boardId: lastBoardId,
+        symbol: MarkerSymbol.dot,
+      );
+
+      await container
+          .read(markerActionsProvider)
+          .autoFillMissedDays(boardId: lastBoardId);
+
+      final newTasks = await taskRepo.getByBoard(newBoardId);
+      final migrated =
+          newTasks.firstWhere((t) => t.title == 'no-subtasks');
+      final subtaskRepo = container.read(subtaskRepositoryProvider);
+      final copied = await subtaskRepo.getByTask(migrated.id);
+      expect(copied, isEmpty);
+    });
+
+    test('manual > toggle path (_migrateTaskToNextWeek) also copies '
+        'subtasks', () async {
+      const lastBoardId = 'last-week';
+      const taskId = 'manual-migrate';
+
+      final lastWeek =
+          DateTime.now().subtract(const Duration(days: 7));
+      final lastColIds = await seedWeeklyBoard(
+        boardId: lastBoardId,
+        createdAt: lastWeek,
+      );
+
+      final taskRepo = container.read(taskRepositoryProvider);
+      await taskRepo.create(Task(
+        id: taskId,
+        boardId: lastBoardId,
+        title: 'manual-migrate',
+        position: 0,
+        createdAt: lastWeek,
+      ));
+
+      final subtaskRepo = container.read(subtaskRepositoryProvider);
+      final t0 = DateTime.utc(2026, 5, 4);
+      await subtaskRepo.create(Subtask(
+        id: 'mst-1', taskId: taskId, title: 'step 1',
+        position: 0, createdAt: t0, updatedAt: t0,
+      ));
+      await subtaskRepo.create(Subtask(
+        id: 'mst-2', taskId: taskId, title: 'step 2',
+        position: 1, createdAt: t0, updatedAt: t0,
+      ));
+
+      // Cycle the migration column (pos 7) — empty → >, which
+      // triggers _migrateTaskToNextWeek.
+      await container.read(markerActionsProvider).cycleMarker(
+            boardId: lastBoardId,
+            taskId: taskId,
+            columnId: lastColIds[7],
+          );
+
+      // Manual migration's target is "next week from this board" =
+      // current week (last week + 7 days).
+      final boards = await container.read(boardRepositoryProvider).listAll();
+      final newBoard = boards.firstWhere(
+        (b) => b.id != lastBoardId,
+        orElse: () => throw StateError('expected next-week board created'),
+      );
+      final newTasks = await taskRepo.getByBoard(newBoard.id);
+      final migrated = newTasks.firstWhere(
+        (t) => t.title == 'manual-migrate',
+        orElse: () => throw StateError('expected migrated copy'),
+      );
+
+      final copied = await subtaskRepo.getByTask(migrated.id);
+      expect(copied.map((s) => s.title), ['step 1', 'step 2']);
     });
   });
 
