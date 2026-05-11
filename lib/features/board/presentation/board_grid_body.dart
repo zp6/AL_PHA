@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,7 @@ import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/shared/providers.dart';
 import 'package:planyr/features/board/providers/board_providers.dart';
 import 'package:planyr/features/auth/providers/auth_providers.dart';
+import 'package:planyr/features/sync/domain/sync_status.dart';
 import 'package:planyr/features/sync/providers/sync_providers.dart';
 import 'package:planyr/features/task/domain/task_sort.dart';
 import 'package:planyr/features/task/domain/task_state.dart';
@@ -102,6 +105,20 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
   /// again on every lifecycle resume.
   Future<void> _runDailyMaintenance() async {
     if (!mounted) return;
+
+    // Wait for the in-flight sync to settle before running the
+    // catch-up (#90). Without this, the catch-up's targetTask query
+    // can race the pull: another device may have already migrated
+    // and pushed, but the pull hasn't yet brought those rows into
+    // our local DB. The dedup-by-task-id from #70 then sees an empty
+    // target board and creates its own migration set — duplicates.
+    //
+    // No-op when the user isn't signed in (no sync to wait for).
+    // Hard 15s timeout so a hung sync doesn't block the catch-up
+    // indefinitely.
+    await _waitForSyncToSettle();
+    if (!mounted) return;
+
     final actions = ref.read(markerActionsProvider);
 
     // Catch-up pass on past-week boards (#69). Cold-launching into
@@ -132,6 +149,37 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
   }
 
   /// Runs `autoFillMissedDays` on each existing weekly board for
+  /// Waits for the current sync cycle to reach `synced` or `error`
+  /// before returning. Used to gate the catch-up so dedup-by-task-id
+  /// (#70) has a fully-pulled target-board view (#90).
+  ///
+  /// No-op when the user isn't signed in. Hard 15-second timeout.
+  Future<void> _waitForSyncToSettle() async {
+    if (ref.read(authProvider).user == null) return;
+    final initial = ref.read(syncProvider);
+    if (initial.status == SyncState.synced ||
+        initial.status == SyncState.error) {
+      return;
+    }
+    final completer = Completer<void>();
+    late final ProviderSubscription<
+        ({SyncState status, String? lastError, DateTime? lastSyncTime})> sub;
+    void finish() {
+      if (!completer.isCompleted) completer.complete();
+      sub.close();
+    }
+    sub = ref.listenManual(syncProvider, (prev, next) {
+      if (next.status == SyncState.synced ||
+          next.status == SyncState.error) {
+        finish();
+      }
+    });
+    await completer.future.timeout(
+      const Duration(seconds: 15),
+      onTimeout: finish,
+    );
+  }
+
   /// the past [_catchUpWeeks] weeks (relative to `now`), oldest
   /// first so any task chained from week N-2 → N-1 → N gets its
   /// chance to reach the current week in a single pass.
