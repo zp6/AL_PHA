@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:planyr/features/marker/providers/marker_providers.dart';
+import 'package:planyr/shared/providers.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/features/task/domain/task_state.dart';
 import 'package:planyr/features/task/domain/recurrence.dart';
@@ -134,6 +135,17 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
   bool _cancelled = false;
   bool _saved = false;
 
+  /// Snapshot of `task.updated_at` taken at sheet-open time. On save
+  /// we compare against the current DB value — if it has moved, a
+  /// concurrent writer (another device's sync pull, a series
+  /// materialization) updated the row while the user was editing,
+  /// and the user's save is about to silently overwrite those
+  /// changes. The lightweight #86 fix surfaces this with a snackbar
+  /// after the save completes; the user can manually reconcile from
+  /// the cloud's history if needed.
+  DateTime? _initialUpdatedAt;
+  bool _hadConflict = false;
+
   static const _priorityLabels = ['None', 'Low', 'Medium', 'High'];
 
   @override
@@ -154,6 +166,21 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
             ? days
             : Set<int>.from(widget.markerPositions);
     _selectedTagIds = widget.currentTags.map((t) => t.id).toList();
+    // Snapshot the row's current updated_at for #86 conflict detection.
+    // Scheduled on the next frame so the Drift query runs after the
+    // first paint — keeps test pumpAndSettle from leaving a pending
+    // Timer at dispose, which the widget-test framework flags as a
+    // leak. By save time the future has resolved unless the user is
+    // extremely fast.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final ts = await ref
+          .read(taskRepositoryProvider)
+          .getUpdatedAt(widget.task.id);
+      if (mounted) {
+        _initialUpdatedAt = ts;
+      }
+    });
   }
 
   /// Parse a stored UTC "HH:mm" string to a local TimeOfDay.
@@ -218,6 +245,44 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     ];
   }
 
+  /// Detects concurrent edits (#86). Compares the DB row's current
+  /// `updated_at` against the snapshot taken at sheet-open time
+  /// (`_initialUpdatedAt`). If the value has moved, another writer
+  /// (sync pull from another device, a series materialization, a
+  /// catch-up pass) updated the row while the user was editing —
+  /// the upcoming save will silently overwrite those changes.
+  /// Sets `_hadConflict` so the save flow can show the warning
+  /// snackbar after the user's save commits.
+  Future<void> _detectConflict() async {
+    final snap = _initialUpdatedAt;
+    if (snap == null) return;
+    final current = await ref
+        .read(taskRepositoryProvider)
+        .getUpdatedAt(widget.task.id);
+    if (current == null) return;
+    if (current != snap) {
+      _hadConflict = true;
+    }
+  }
+
+  /// Shows the snackbar warning, if a conflict was detected. Caller
+  /// passes a `messenger` captured before any `Navigator.pop` so the
+  /// snackbar attaches to the underlying scaffold rather than the
+  /// (about to be) defunct sheet context.
+  void _showConflictSnackbar(ScaffoldMessengerState? messenger) {
+    if (!_hadConflict || messenger == null) return;
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Saved. Another device also edited this task while you were '
+          'here — your changes overwrote theirs.',
+        ),
+        duration: Duration(seconds: 6),
+      ),
+    );
+    _hadConflict = false; // fire-once per save cycle
+  }
+
   /// Saves the task. Called explicitly via the series prompt or
   /// automatically when the sheet is dismissed.
   /// Does NOT pop — the caller handles navigation.
@@ -228,6 +293,12 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     if (title.isEmpty) return;
 
     _saved = true;
+
+    // Capture the messenger before any pop in the save flow — once
+    // the sheet is popped, `context` is no longer in the tree and
+    // ScaffoldMessenger.of would throw.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await _detectConflict();
 
     final updated = widget.task.copyWith(
       title: title,
@@ -268,6 +339,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     if (recurrenceChanged && widget.onSaveAll != null) {
       await widget.onSaveAll!(updated);
       await widget.onTagsChanged?.call(_selectedTagIds);
+      _showConflictSnackbar(messenger);
       if (promptSeries && mounted) Navigator.of(context).pop();
       return;
     }
@@ -292,6 +364,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
           await widget.onSave(updated);
         }
         await widget.onTagsChanged?.call(_selectedTagIds);
+        _showConflictSnackbar(messenger);
         if (mounted) Navigator.of(context).pop();
         return;
       }
@@ -310,6 +383,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     if (!updated.isRecurring) {
       await widget.onScheduledDaysChanged?.call(_scheduledDays);
     }
+    _showConflictSnackbar(messenger);
   }
 
   /// Called when the sheet is dismissed (swipe, tap outside).

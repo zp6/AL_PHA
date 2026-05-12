@@ -1,12 +1,14 @@
 import 'package:drift/drift.dart';
+import 'package:planyr/features/sync/data/tombstone_repository.dart';
 import 'package:planyr/shared/database.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/features/task/domain/task_state.dart' as domain;
 
 class TaskRepository {
   final PlanyrDatabase _db;
+  final TombstoneRepository? _tombstones;
 
-  TaskRepository(this._db);
+  TaskRepository(this._db, [this._tombstones]);
 
   Task _rowToTask(dynamic row) {
     return Task(
@@ -127,6 +129,19 @@ class TaskRepository {
 
   Future<void> delete(String id) async {
     await (_db.delete(_db.tasks)..where((t) => t.id.equals(id))).go();
+    await _tombstones?.record('tasks', id);
+  }
+
+  /// Returns the row's current `updated_at`, or null if the row
+  /// doesn't exist or has no value. Used by the editor-stale
+  /// detection (#86) to compare against a snapshot taken at sheet-
+  /// open time — if the value has moved, a concurrent writer
+  /// (another device's sync pull, a series materialization) updated
+  /// the row while the user was editing.
+  Future<DateTime?> getUpdatedAt(String id) async {
+    final query = _db.select(_db.tasks)..where((t) => t.id.equals(id));
+    final row = await query.getSingleOrNull();
+    return row?.updatedAt;
   }
 
   Future<int> getNextPosition(String boardId) async {

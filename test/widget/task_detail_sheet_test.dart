@@ -1,3 +1,4 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:planyr/features/task/domain/task.dart';
 import 'package:planyr/features/task/data/task_note_repository.dart';
 import 'package:planyr/features/task/domain/task_note.dart';
+import 'package:planyr/features/task/domain/subtask.dart';
 import 'package:planyr/features/task/presentation/task_detail_sheet.dart';
+import 'package:planyr/features/task/providers/subtask_providers.dart';
+import 'package:planyr/shared/database.dart';
 import 'package:planyr/shared/providers.dart';
 
 import '../helpers/test_data.dart';
@@ -50,10 +54,26 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      // #86's initState fires a microtask through taskRepositoryProvider
+      // to snapshot updated_at. That requires planyrDatabaseProvider to
+      // be overridden — give it an empty in-memory DB. `getUpdatedAt`
+      // returns null for a non-existent task and the conflict-detection
+      // branch becomes a no-op, which is the right behavior for these
+      // tests (they're not testing conflict resolution).
+      final db = PlanyrDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
       return ProviderScope(
         overrides: [
+          planyrDatabaseProvider.overrideWithValue(db),
           taskNoteRepositoryProvider
               .overrideWithValue(_FakeTaskNoteRepository()),
+          // SubtaskSection (embedded in the sheet) watches this
+          // provider. With the real provider backed by Drift, the
+          // stream's close-timer fires during widget dispose and the
+          // test framework flags it as a leak. Override with a
+          // controllable Stream.value so dispose is clean.
+          subtasksByTaskProvider(task.id)
+              .overrideWith((_) => Stream.value(const <Subtask>[])),
         ],
         child: MaterialApp(
           home: Scaffold(
