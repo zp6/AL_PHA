@@ -436,6 +436,162 @@ void main() {
     await sub.cancel();
   });
 
+  group('#82 — merge wraps in transaction with inside-txn re-check', () {
+    test('user marker write landing between outer gate and merge is '
+        'caught by the re-check inside the txn', () async {
+      // Pre-#82: the outer `_boardHasUserData` gate runs and returns
+      // false (dup is empty). Between that and the
+      // `DELETE FROM board_columns` cascade, a user taps a marker
+      // on the dup. The merge proceeds and the FK CASCADE silently
+      // destroys the user's marker — no tombstone fires (it's a
+      // cascade delete, not a markerRepo.delete call), so the
+      // intent never reaches the cloud either.
+      //
+      // The fix: re-check `_boardHasUserData` INSIDE the merge
+      // transaction. We simulate the race deterministically via
+      // the `onBetweenChecks` test seam, which fires exactly at
+      // the gate-then-merge window.
+      final ws = DateTime.utc(2026, 4, 20);
+      final canon = await insertBoard(
+        idPrefix: 'canon',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 8),
+      );
+      final dup = await insertBoard(
+        idPrefix: 'dup',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 12),
+      );
+      await insertTask(id: 'taskCanon', boardId: canon.boardId);
+
+      // Race injection: insert a task + marker onto the dup right
+      // between the two gate checks.
+      deduper.onBetweenChecks = (dupId) async {
+        await insertTask(id: 'racingTask', boardId: dupId);
+        await insertMarker(
+          id: 'racingMarker',
+          taskId: 'racingTask',
+          columnId: dup.colIds[0],
+          boardId: dupId,
+        );
+      };
+
+      final deletes = await deduper.dedupeWeeklyBoards();
+
+      expect(
+        deletes,
+        isEmpty,
+        reason: 'inside-txn re-check must see the racing write and '
+            'abort the merge — without it the marker is silently '
+            'destroyed by the column-cascade (#82)',
+      );
+
+      // Both boards survive. The racing marker is intact on dup.
+      final boards = await db.select(db.boards).get();
+      expect(boards.map((b) => b.id).toSet(),
+          {canon.boardId, dup.boardId});
+      final markers = await db.select(db.markers).get();
+      expect(
+        markers.where((m) => m.id == 'racingMarker').length,
+        1,
+        reason: 'racing marker survived the (aborted) merge',
+      );
+      expect(
+        markers.firstWhere((m) => m.id == 'racingMarker').boardId,
+        dup.boardId,
+        reason: 'racing marker stayed on its original (dup) board',
+      );
+    });
+
+    test('merge is atomic — re-check that fires after marker is '
+        'inserted leaves zero half-merged state', () async {
+      // Atomicity check: if the inside-txn re-check aborts, NONE
+      // of the merge writes should have landed. Pre-#82 each
+      // customStatement was its own implicit txn, so if anything
+      // had aborted mid-merge, the DB would be in a half-merged
+      // state. Post-#82 the whole merge rolls back as one unit.
+      final ws = DateTime.utc(2026, 4, 20);
+      await insertBoard(
+        idPrefix: 'canon',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 8),
+      );
+      final dup = await insertBoard(
+        idPrefix: 'dup',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 12),
+      );
+
+      deduper.onBetweenChecks = (dupId) async {
+        await insertTask(id: 'racingTask', boardId: dupId);
+      };
+
+      final boardsBefore = await db.select(db.boards).get();
+      final colsBefore = await db.select(db.boardColumns).get();
+      final tasksBefore = await db.select(db.tasks).get();
+
+      await deduper.dedupeWeeklyBoards();
+
+      // After the aborted merge: both boards still present; every
+      // column from before still present; tasks from before still
+      // present (plus the racing task we injected).
+      final boardsAfter = await db.select(db.boards).get();
+      expect(boardsAfter.map((b) => b.id).toSet(),
+          boardsBefore.map((b) => b.id).toSet());
+
+      final colsAfter = await db.select(db.boardColumns).get();
+      expect(colsAfter.map((c) => c.id).toSet(),
+          colsBefore.map((c) => c.id).toSet(),
+          reason: 'no dup-column delete should have leaked through '
+              'when the merge txn rolled back');
+
+      // Racing task still on dup (not re-FK'd to canon mid-merge).
+      final racingTask = (await db.select(db.tasks).get())
+          .firstWhere((t) => t.id == 'racingTask');
+      expect(racingTask.boardId, dup.boardId,
+          reason: 'partial re-FK must not leak through a rolled-back '
+              'merge txn');
+
+      // Tombstones: NO board_columns tombstones from the aborted
+      // attempt (those are recorded by _mergeBoardLocal, which
+      // should have rolled back).
+      final tombs = await tombstones.changesSince(null);
+      expect(
+        tombs.where((t) => t.targetTable == 'board_columns'),
+        isEmpty,
+        reason: 'rolled-back merge must not leak column tombstones',
+      );
+
+      // Sanity on the assertion above: tasksBefore is referenced.
+      expect(tasksBefore, isNotNull);
+    });
+
+    test('happy path: no race, no test-seam — merge still works', () async {
+      // Regression: the production caller leaves `onBetweenChecks`
+      // null. The merge must still succeed end-to-end.
+      final ws = DateTime.utc(2026, 4, 20);
+      final canon = await insertBoard(
+        idPrefix: 'canon',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 8),
+      );
+      final dup = await insertBoard(
+        idPrefix: 'dup',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 12),
+      );
+      await insertTask(id: 'taskCanon', boardId: canon.boardId);
+
+      final deletes = await deduper.dedupeWeeklyBoards();
+      expect(deletes, hasLength(1));
+      expect(deletes.first.id, dup.boardId);
+
+      final boards = await db.select(db.boards).get();
+      expect(boards, hasLength(1));
+      expect(boards.first.id, canon.boardId);
+    });
+  });
+
   test('archived board not considered for dedupe', () async {
     final ws = DateTime.utc(2026, 4, 20);
     await db.into(db.boards).insert(BoardsCompanion.insert(

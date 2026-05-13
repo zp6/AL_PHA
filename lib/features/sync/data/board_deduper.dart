@@ -24,6 +24,14 @@ class BoardDeduper {
 
   BoardDeduper(this._db, [this._tombstones]);
 
+  /// Test seam (#82). Fires between the outer empty-check and the
+  /// inside-transaction re-check. Lets tests inject the race window
+  /// the fix is designed to close — a user marker write that lands
+  /// after the outer gate passed but before the merge runs.
+  ///
+  /// Production callers never set this.
+  Future<void> Function(String dupId)? onBetweenChecks;
+
   /// Run the dedupe pass and return the list of board deletions that
   /// should be pushed so other devices also drop the duplicates.
   Future<List<SyncChange>> dedupeWeeklyBoards() async {
@@ -54,17 +62,24 @@ class BoardDeduper {
           boardRows.skip(1).map((r) => r.read<String>('id')).toList();
 
       for (final dupId in dupIds) {
-        // Safety gate (#62): only auto-merge if the duplicate is
-        // empty of user data. The legit case this code exists for —
-        // two devices each created an empty board for the same
-        // week while offline — always satisfies this. A duplicate
-        // that DOES have its own tasks/markers means something
-        // unusual: a buggy migration mangling week_starts, a
-        // deliberate-but-confusing user action, an old sync
-        // recovery artifact. Auto-merging in that case re-FKs
-        // user data across boards silently, which is exactly what
-        // bit us on 2026-05-03. Log loudly and let the user
-        // reconcile via the UI.
+        // Outer safety gate (#62): only auto-merge if the duplicate
+        // is empty of user data. The legit case this code exists
+        // for — two devices each created an empty board for the
+        // same week while offline — always satisfies this. A
+        // duplicate that DOES have its own tasks/markers means
+        // something unusual: a buggy migration mangling week_starts,
+        // a deliberate-but-confusing user action, an old sync
+        // recovery artifact. Auto-merging in that case re-FKs user
+        // data across boards silently, which is exactly what bit
+        // us on 2026-05-03. Log loudly and let the user reconcile
+        // via the UI.
+        //
+        // This outer check is an efficiency early-exit. The
+        // load-bearing check is the re-check inside the
+        // transaction below (#82) — between this outer call and
+        // the actual delete, a user write can land on the dup,
+        // and only the inside-txn re-check is guaranteed to see
+        // it before the FK CASCADE destroys it.
         if (await _boardHasUserData(dupId)) {
           dev.log(
             'BoardDeduper: skipping merge of $dupId into '
@@ -74,7 +89,34 @@ class BoardDeduper {
           );
           continue;
         }
-        await _mergeBoardLocal(dupId, canonicalId, nowEpoch);
+
+        // Test seam — fire the race-window injection callback if
+        // any. Production callers leave this null.
+        await onBetweenChecks?.call(dupId);
+
+        // Wrap the merge in a transaction so a concurrent user
+        // marker write is serialized: it either commits before the
+        // txn opens (re-check below sees it, merge aborts, write
+        // survives on the dup) or after the txn commits (the dup's
+        // column is gone and the write fails an FK constraint
+        // rather than getting silently CASCADE-deleted with no
+        // tombstone). Either outcome beats the pre-#82 behavior of
+        // a silently-destroyed marker.
+        final merged = await _db.transaction<bool>(() async {
+          // Inside-txn re-check: closes the gate-then-write window.
+          if (await _boardHasUserData(dupId)) {
+            dev.log(
+              'BoardDeduper: aborting merge of $dupId — user data '
+              'landed between outer gate and merge txn',
+              name: 'BoardDeduper',
+            );
+            return false;
+          }
+          await _mergeBoardLocal(dupId, canonicalId, nowEpoch);
+          return true;
+        });
+        if (!merged) continue;
+
         deletes.add(SyncChange(
           table: 'boards',
           id: dupId,
