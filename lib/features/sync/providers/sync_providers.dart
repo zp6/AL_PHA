@@ -91,10 +91,19 @@ class Sync extends _$Sync {
         await meta.setDeviceId(deviceId);
       }
 
-      final lastSync = await meta.getLastSyncTime();
+      final lastLocalPushed = await meta.getLastLocalPushedAt();
+      final lastRemotePulled = await meta.getLastRemotePulledAt();
+
+      // Capture the device time BEFORE scanning local rows. The new
+      // local cursor will be derived from this — never from the
+      // server's reply time. Storing the server's time as the local
+      // filter (the old single-cursor design) silently stranded
+      // any row whose updated_at fell between this scan and the
+      // cursor write at the end (#81).
+      final tPreScan = DateTime.now().toUtc();
 
       // ── Push ──
-      final changes = await tracker.getChangesSince(lastSync);
+      final changes = await tracker.getChangesSince(lastLocalPushed);
       if (changes.isNotEmpty) {
         await _api.push(
           accessToken: accessToken,
@@ -107,7 +116,7 @@ class Sync extends _$Sync {
       final pullResult = await _api.pull(
         accessToken: accessToken,
         deviceId: deviceId,
-        since: lastSync?.toUtc().toIso8601String(),
+        since: lastRemotePulled?.toUtc().toIso8601String(),
       );
       if (pullResult.changes.isNotEmpty) {
         await _applyRemoteChanges(pullResult.changes);
@@ -142,9 +151,33 @@ class Sync extends _$Sync {
       ref.invalidate(weeklyBoardProvider);
       ref.invalidate(daySummariesProvider);
 
-      // Update sync cursor.
+      // Update sync cursors.
+      //
+      // Local cursor: `tPreScan - safety_margin`, never regressing
+      // below the previous value. The safety margin covers Drift's
+      // second-precision rounding AND any row written between
+      // tPreScan and the cursor write below — those rows still have
+      // `updated_at >= tPreScan - margin`, so the next sync's
+      // `getChangesSince` (filter `> cursor`) will still see them.
+      // LWW on the server absorbs the duplicate pushes the overlap
+      // produces.
+      const localCursorSafetyMargin = Duration(seconds: 5);
+      final proposedLocal = tPreScan.subtract(localCursorSafetyMargin);
+      final newLocalCursor =
+          (lastLocalPushed != null && lastLocalPushed.isAfter(proposedLocal))
+              ? lastLocalPushed
+              : proposedLocal;
+      await meta.setLastLocalPushedAt(newLocalCursor);
+
+      // Remote cursor: the server time the pull returned. This drives
+      // the next pull's `since` parameter only.
       final serverTime = DateTime.tryParse(pullResult.serverTime) ??
           DateTime.now().toUtc();
+      await meta.setLastRemotePulledAt(serverTime);
+
+      // Keep the legacy single cursor in sync for any code path or
+      // older device that still reads it. Set it to the server time
+      // so a downgrade behaves like the pre-fix world.
       await meta.setLastSyncTime(serverTime);
 
       state = (

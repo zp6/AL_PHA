@@ -185,8 +185,13 @@ void main() {
         createdAt: DateTime.now(),
       ));
 
-      // Sync happens now — everything is synced.
-      await Future.delayed(const Duration(milliseconds: 10));
+      // Sync time = at least one full second AFTER the task's
+      // create-time. Drift's stored timestamps are integer seconds
+      // and the filter is `>=` (#81), so without the second of
+      // separation the task would correctly appear in the next
+      // scan — that's the boundary-second case the filter is
+      // explicitly designed to NOT strand.
+      await Future<void>.delayed(const Duration(seconds: 2));
       final syncTime = DateTime.now();
 
       final tracker = ChangeTracker(db);
@@ -195,7 +200,8 @@ void main() {
       final taskChanges =
           changes.where((c) => c.table == 'tasks').toList();
       expect(taskChanges, isEmpty,
-          reason: 'Task created before sync time should not appear');
+          reason: 'Task created strictly before sync time '
+              '(more than 1s earlier) should not appear');
     });
 
     test('detects new markers', () async {

@@ -41,6 +41,15 @@ class ChangeTracker {
 
   /// Collect all changes since the last sync time.
   /// Returns them in dependency order for the server.
+  ///
+  /// The filter is **inclusive** (`updated_at >= sinceEpoch`). Drift
+  /// stores DateTime as integer epoch SECONDS, so two writes a few
+  /// milliseconds apart can land on the same second. An exclusive
+  /// `>` filter combined with a cursor at that same second strands
+  /// the row forever (#81). LWW on the server absorbs the duplicate
+  /// push the inclusive filter produces on the first sync after the
+  /// boundary; subsequent syncs advance the cursor past the row's
+  /// timestamp and stop matching it.
   Future<List<SyncChange>> getChangesSince(DateTime? since) async {
     final changes = <SyncChange>[];
     // Drift stores DateTime as epoch seconds in SQLite.
@@ -73,7 +82,7 @@ class ChangeTracker {
     final colRows = await _db.customSelect(
       'SELECT bc.* FROM board_columns bc '
       'JOIN boards b ON bc.board_id = b.id '
-      'WHERE b.updated_at > ?',
+      'WHERE b.updated_at >= ?',
       variables: [Variable(sinceEpoch)],
     ).get();
     for (final row in colRows) {
@@ -149,7 +158,7 @@ class ChangeTracker {
     final ttRows = await _db.customSelect(
       'SELECT tt.* FROM task_tags tt '
       'JOIN tasks t ON tt.task_id = t.id '
-      'WHERE t.updated_at > ?',
+      'WHERE t.updated_at >= ?',
       variables: [Variable(sinceEpoch)],
     ).get();
     for (final row in ttRows) {
@@ -174,7 +183,7 @@ class ChangeTracker {
     final stRows = await _db.customSelect(
       'SELECT st.* FROM series_tags st '
       'JOIN recurring_series rs ON st.series_id = rs.id '
-      'WHERE rs.updated_at > ?',
+      'WHERE rs.updated_at >= ?',
       variables: [Variable(sinceEpoch)],
     ).get();
     for (final row in stRows) {
@@ -234,7 +243,7 @@ class ChangeTracker {
   }) async {
     final rows = await _db.customSelect(
       'SELECT * FROM $tableName '
-      'WHERE $timestampColumn > ? OR $timestampColumn IS NULL',
+      'WHERE $timestampColumn >= ? OR $timestampColumn IS NULL',
       variables: [Variable(sinceEpoch)],
     ).get();
 
