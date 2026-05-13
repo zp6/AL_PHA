@@ -251,8 +251,17 @@ _TIMESTAMP_COL = {
 # UPDATE in place (preserving stable references and applying LWW).
 # Without this, the INSERT trips the secondary UNIQUE constraint and
 # the row — plus everything pushed alongside it — fails to land.
+#
+# Tasks: `(series_id, board_id)` is conditional — only applies when
+# `series_id` is non-NULL. The `all(v is not None ...)` guard in
+# `_upsert_row`'s lookup skips the SELECT when `series_id` is NULL,
+# so regular tasks (no series) bypass it unchanged. With it, two
+# devices materializing the same recurring instance for the same
+# week converge on the canonical instead of producing two distinct
+# tasks server-side (#85).
 _NATURAL_KEY = {
     "markers": ("task_id", "column_id"),
+    "tasks":   ("series_id", "board_id"),
 }
 
 # Parent reference per child table: (column on child, parent table).

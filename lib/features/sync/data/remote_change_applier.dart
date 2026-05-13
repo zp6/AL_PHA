@@ -94,13 +94,94 @@ class RemoteChangeApplier {
         await _updateById(table, id, filtered);
         return;
       }
-      // No local row — fall through to insert.
+      // No local row by uuid. Before inserting, check for the
+      // (series_id, board_id) natural-key collision on tasks — see
+      // _dedupSeriesTaskInstance for the full story (#85).
+      if (table == 'tasks') {
+        await _dedupSeriesTaskInstance(filtered);
+      }
+      // Fall through to insert.
     }
 
     // For tables without a timestamp (board_columns + junction tables)
     // and for fresh inserts, take cloud's row directly. INSERT OR
     // REPLACE handles both single and composite primary keys.
     await _insertOrReplace(table, filtered);
+  }
+
+  /// Local mirror of the server's `(series_id, board_id)` natural-key
+  /// fallback (#85). The server collapses two devices' independently-
+  /// minted task uuids for the same recurring instance onto whichever
+  /// landed first. On the losing device's next pull, the cloud's
+  /// canonical task arrives with a uuid the device doesn't have
+  /// locally — but `(series_id, board_id)` matches its own local task
+  /// from the race. Without this reconciliation, the device inserts
+  /// the cloud row alongside its own and the user sees two identical
+  /// rows on the same board.
+  ///
+  /// Re-FK markers, subtasks, task_notes, task_tags from the local
+  /// stale uuid onto the cloud uuid, then delete the local stale row.
+  /// The insert proceeds normally afterward.
+  ///
+  /// No-op when `series_id` is null (regular tasks must not be
+  /// collapsed just because they share a board_id) or when no local
+  /// row matches the natural key.
+  Future<void> _dedupSeriesTaskInstance(
+    Map<String, dynamic> incoming,
+  ) async {
+    final seriesId = incoming['series_id'];
+    final boardId = incoming['board_id'];
+    final cloudId = incoming['id'];
+    if (seriesId == null || boardId == null || cloudId == null) return;
+
+    final stale = await _db.customSelect(
+      'SELECT id FROM tasks WHERE series_id = ? AND board_id = ? '
+      'AND id != ?',
+      variables: [
+        Variable(seriesId as String),
+        Variable(boardId as String),
+        Variable(cloudId as String),
+      ],
+    ).get();
+    if (stale.isEmpty) return;
+
+    for (final row in stale) {
+      final staleId = row.data['id'] as String;
+      // Re-FK children. Each is a separate customStatement; the
+      // outer pull is already inside the sync cycle's atomic-ish
+      // scope and Drift will batch the table-update notifications.
+      await _db.customStatement(
+        'UPDATE markers SET task_id = ? WHERE task_id = ?',
+        [cloudId, staleId],
+      );
+      await _db.customStatement(
+        'UPDATE subtasks SET task_id = ? WHERE task_id = ?',
+        [cloudId, staleId],
+      );
+      await _db.customStatement(
+        'UPDATE task_notes SET task_id = ? WHERE task_id = ?',
+        [cloudId, staleId],
+      );
+      // task_tags: composite PK (task_id, tag_id). Naive UPDATE can
+      // trip the PK unique constraint if both staleId and cloudId
+      // already have a row for the same tag. Drop any collisions
+      // first (cloud's row would arrive in the same pull and is the
+      // source of truth), then re-FK the rest.
+      await _db.customStatement(
+        'DELETE FROM task_tags WHERE task_id = ? '
+        'AND tag_id IN (SELECT tag_id FROM task_tags WHERE task_id = ?)',
+        [staleId, cloudId],
+      );
+      await _db.customStatement(
+        'UPDATE task_tags SET task_id = ? WHERE task_id = ?',
+        [cloudId, staleId],
+      );
+      // Finally, drop the stale task row.
+      await _db.customStatement(
+        'DELETE FROM tasks WHERE id = ?',
+        [staleId],
+      );
+    }
   }
 
   Future<void> _insertOrReplace(

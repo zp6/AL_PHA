@@ -204,6 +204,174 @@ class UpsertNaturalKeyTests(unittest.TestCase):
         mock_update.assert_not_called()
 
 
+class SeriesTaskNaturalKeyTests(unittest.TestCase):
+    """Two devices materializing the same recurring series for the
+    same week each mint a different task uuid. Without a server-side
+    natural-key guard on `(series_id, board_id)`, both inserts land
+    and the user sees two identical rows on the same board (#85).
+
+    The fix: extend `_NATURAL_KEY` for tasks. The existing
+    `all(v is not None ...)` guard in `_upsert_row` means non-series
+    tasks (where `series_id` is None) bypass the lookup unchanged.
+    """
+
+    def test_series_task_with_existing_natural_key_routes_to_update(self):
+        # Server has task id=cloud_task_id for (series_S, board_B).
+        # Client pushes id=client_task_id with the same series_id and
+        # board_id. Expected: id-lookup misses; (series_id, board_id)
+        # natural-key lookup hits cloud_task_id; UPDATE in place.
+        captured_selects = []
+
+        def fake_execute_one(query, params=None):
+            captured_selects.append(params)
+            # 1: parent-deleted-at check on `boards` — alive.
+            if len(captured_selects) == 1:
+                return {"deleted_at": None}
+            # 2: lookup by id — miss.
+            if len(captured_selects) == 2:
+                return None
+            # 3: natural-key lookup — hit.
+            return {
+                "row_id": "cloud_task_id",
+                "ts": _datetime("2026-05-15T08:00:00+00:00"),
+                "deleted_at": None,
+            }
+
+        update_calls = []
+        insert_calls = []
+
+        with patch.object(sync_push, "execute_one",
+                          side_effect=fake_execute_one), \
+             patch.object(
+                 sync_push, "_update_row",
+                 side_effect=lambda *a, **kw:
+                     update_calls.append(a) or True), \
+             patch.object(
+                 sync_push, "_insert_row",
+                 side_effect=lambda *a, **kw:
+                     insert_calls.append(a) or True):
+            ok = sync_push._upsert_row(
+                table="tasks",
+                id_col="id",
+                row_id="client_task_id",
+                data={
+                    "id": "client_task_id",
+                    "board_id": "board_B",
+                    "title": "Take out trash",
+                    "position": 0,
+                    "series_id": "series_S",
+                    "created_at": 1779168000,
+                    "updated_at": 1779168000,
+                },
+                updated_at=_datetime("2026-05-15T10:00:00+00:00"),
+                deleted=False,
+                user_id="u1",
+                client_table="tasks",
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(
+            insert_calls, [],
+            "must NOT insert a second task for the same "
+            "(series_id, board_id) — that is exactly the cloud "
+            "duplicate #85 closes",
+        )
+        self.assertEqual(len(update_calls), 1)
+        # The update targets the cloud's uuid, not the client's.
+        # Otherwise the WHERE clause matches nothing and we silently
+        # no-op while the duplicate keeps existing.
+        self.assertEqual(update_calls[0][2], "cloud_task_id")
+
+    def test_non_series_task_does_not_use_natural_key_lookup(self):
+        # A task without a series_id must NOT be matched by the
+        # natural-key lookup — otherwise every regular task on a
+        # board would collapse together because they all share
+        # `board_id` and have `series_id` NULL.
+        captured_selects = []
+
+        def fake_execute_one(query, params=None):
+            captured_selects.append(params)
+            # 1: parent-deleted-at — alive.
+            if len(captured_selects) == 1:
+                return {"deleted_at": None}
+            # 2: lookup by id — miss. There must be NO further calls.
+            return None
+
+        with patch.object(sync_push, "execute_one",
+                          side_effect=fake_execute_one), \
+             patch.object(sync_push, "_insert_row",
+                          return_value=True) as mock_insert, \
+             patch.object(sync_push, "_update_row") as mock_update:
+            ok = sync_push._upsert_row(
+                table="tasks",
+                id_col="id",
+                row_id="new_task_id",
+                data={
+                    "id": "new_task_id",
+                    "board_id": "board_B",
+                    "title": "Some regular task",
+                    "position": 0,
+                    # series_id intentionally absent (None).
+                    "created_at": 1779168000,
+                    "updated_at": 1779168000,
+                },
+                updated_at=_datetime("2026-05-15T10:00:00+00:00"),
+                deleted=False,
+                user_id="u1",
+                client_table="tasks",
+            )
+
+        self.assertTrue(ok)
+        mock_insert.assert_called_once()
+        mock_update.assert_not_called()
+        # Only the parent-alive check and the id-lookup happened —
+        # no natural-key SELECT.
+        self.assertEqual(
+            len(captured_selects), 2,
+            "non-series task must skip the natural-key SELECT "
+            "(else it would conflate all regular tasks on a board)",
+        )
+
+    def test_series_task_with_no_existing_row_inserts(self):
+        # First device pushing a freshly-materialized series task:
+        # neither uuid nor (series_id, board_id) hits server-side.
+        # Goes through INSERT as normal.
+        with patch.object(
+            sync_push, "execute_one",
+            side_effect=[
+                {"deleted_at": None},  # parent alive
+                None,                   # id-lookup miss
+                None,                   # natural-key miss
+            ],
+        ), patch.object(
+            sync_push, "_insert_row", return_value=True
+        ) as mock_insert, patch.object(
+            sync_push, "_update_row"
+        ) as mock_update:
+            ok = sync_push._upsert_row(
+                table="tasks",
+                id_col="id",
+                row_id="first_task_id",
+                data={
+                    "id": "first_task_id",
+                    "board_id": "board_B",
+                    "title": "Take out trash",
+                    "position": 0,
+                    "series_id": "series_S",
+                    "created_at": 1779168000,
+                    "updated_at": 1779168000,
+                },
+                updated_at=_datetime("2026-05-15T10:00:00+00:00"),
+                deleted=False,
+                user_id="u1",
+                client_table="tasks",
+            )
+
+        self.assertTrue(ok)
+        mock_insert.assert_called_once()
+        mock_update.assert_not_called()
+
+
 class ParentDeletedGuardTests(unittest.TestCase):
     """`sync_push` must refuse to upsert child rows whose server-
     side parent is soft-deleted (#45). Otherwise an out-of-date
