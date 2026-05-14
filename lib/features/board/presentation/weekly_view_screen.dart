@@ -1,3 +1,4 @@
+import 'package:feedback/feedback.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import 'package:planyr/features/board/data/data_export.dart';
 import 'package:planyr/features/board/presentation/board_grid_body.dart';
 import 'package:planyr/features/board/presentation/marker_legend_dialog.dart';
 import 'package:planyr/features/board/providers/weekly_board_provider.dart';
+import 'package:planyr/features/bug_report/bug_report.dart';
 import 'package:planyr/features/marker/providers/marker_providers.dart';
 import 'package:planyr/features/preferences/domain/app_preferences.dart';
 import 'package:planyr/features/auth/providers/auth_providers.dart';
@@ -110,6 +112,23 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
     );
   }
 
+  void _reportBug() {
+    // Capture the ref + messenger up-front. The feedback handler
+    // runs after the user submits the annotation overlay, by which
+    // point a rebuild may have torn down `this.context`.
+    final ref = this.ref;
+    final messenger = ScaffoldMessenger.of(context);
+    BetterFeedback.of(context).show((feedback) async {
+      try {
+        await sendBugReport(feedback, ref);
+      } catch (e) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Could not send report: $e')),
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(preferencesProvider, _onPrefsChanged);
@@ -154,6 +173,7 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
               if (value == 'export') _exportData();
               if (value == 'help') showMarkerLegend(context);
               if (value == 'settings') context.pushNamed('preferences');
+              if (value == 'report_bug') _reportBug();
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
@@ -179,6 +199,18 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
                 child: ListTile(
                   leading: Icon(Icons.download),
                   title: Text('Export Data'),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              // Separator so 'Report Issue' reads as a different
+              // category from the navigation/data items above.
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'report_bug',
+                child: ListTile(
+                  leading: Icon(Icons.bug_report_outlined),
+                  title: Text('Report Issue'),
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
