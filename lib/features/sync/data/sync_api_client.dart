@@ -6,8 +6,17 @@ import 'package:planyr/features/sync/data/change_tracker.dart';
 
 /// HTTP client for the sync Lambda endpoints.
 class SyncApiClient {
-  static const _apiUrl =
-      'https://fwd1m22p21.execute-api.us-west-2.amazonaws.com';
+  /// Base URL of the sync API. Overridable at build time via
+  /// `--dart-define=PLANYR_API_BASE=...` so a single source tree
+  /// can produce builds pointing at different backends. Default is
+  /// the dev execute-api URL — unflagged builds behave as before.
+  /// Production builds should pass the custom domain
+  /// (`https://api.planyr.day`) so the URL survives infra rotation.
+  static const _apiUrl = String.fromEnvironment(
+    'PLANYR_API_BASE',
+    defaultValue:
+        'https://fwd1m22p21.execute-api.us-west-2.amazonaws.com',
+  );
 
   final http.Client _http;
 

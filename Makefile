@@ -6,7 +6,26 @@
 #
 # Starter set; flesh out under #46.
 
-.PHONY: help apk apk-arm64 macos analyze test codegen clean clean-local-db
+.PHONY: help apk apk-arm64 apk-prod macos macos-prod analyze test codegen clean clean-local-db
+
+# ─── Build flags ─────────────────────────────────────────────────────
+# --dart-define-from-file would centralize this in a checked-in JSON
+# but the values are short and naming them inline beats a separate
+# file for the four-line case. Update both lists together.
+#
+# DEV (the default for `make apk` / `make macos`) — uses the
+# constants' default values, so no defines are needed. Listed here
+# only as documentation of what the build will use.
+#
+# PROD — points at the custom-domain API + the same Cognito pool
+# until #68 spins up a separate prod pool. Once a prod pool exists,
+# update PROD_DEFINES below.
+PROD_DEFINES = \
+  --dart-define=PLANYR_API_BASE=https://api.planyr.day \
+  --dart-define=PLANYR_COGNITO_USER_POOL_ID=us-west-2_0XUQCSZTQ \
+  --dart-define=PLANYR_COGNITO_CLIENT_ID=6dlbd25ui97rt3b4bcosmc5tmp \
+  --dart-define=PLANYR_COGNITO_REGION=us-west-2 \
+  --dart-define=PLANYR_COGNITO_DOMAIN=alpha-dev-773469078444
 
 help: ## Show this help.
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / { \
@@ -27,10 +46,22 @@ apk: ## Release APKs split per Android ABI (canonical: dogfood install).
 apk-arm64: apk ## Path to the arm64 APK (most physical devices).
 	@echo build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
+apk-prod: ## Release APKs pointed at api.planyr.day + prod Cognito (see PROD_DEFINES).
+	flutter build apk --release --split-per-abi $(PROD_DEFINES)
+	@echo
+	@echo "PROD APKs (api.planyr.day):"
+	@ls -lh build/app/outputs/flutter-apk/app-*-release.apk \
+		2>/dev/null | awk '{print "  " $$NF "  (" $$5 ")"}'
+
 macos: ## Release macOS .app bundle.
 	flutter build macos --release
 	@echo
 	@echo "App: build/macos/Build/Products/Release/Planyr.app"
+
+macos-prod: ## Release macOS .app bundle pointed at api.planyr.day + prod Cognito.
+	flutter build macos --release $(PROD_DEFINES)
+	@echo
+	@echo "PROD App: build/macos/Build/Products/Release/Planyr.app"
 
 # ─── Quality gates ──────────────────────────────────────────────────
 

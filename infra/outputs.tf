@@ -14,8 +14,13 @@ output "cognito_domain" {
 }
 
 output "api_url" {
-  description = "API Gateway base URL"
+  description = "API Gateway base URL (execute-api hostname — internal)"
   value       = aws_apigatewayv2_api.main.api_endpoint
+}
+
+output "api_custom_url" {
+  description = "Public API URL (custom domain, used by Flutter builds)"
+  value       = "https://${var.api_domain}"
 }
 
 output "rds_endpoint" {

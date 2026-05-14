@@ -51,3 +51,26 @@ variable "migration_ttl_hours" {
   type        = number
   default     = 24
 }
+
+# ─── Cloudflare (#92) ────────────────────────────────────────────────
+
+variable "cloudflare_api_token" {
+  description = <<-EOT
+    Cloudflare API token with Zone:Edit on planyr.day. Sourced from
+    1Password via infra/.op.env when running `op run -- terraform ...`.
+  EOT
+  type        = string
+  sensitive   = true
+}
+
+variable "cloudflare_zone" {
+  description = "Cloudflare zone (root DNS domain)"
+  type        = string
+  default     = "planyr.day"
+}
+
+variable "api_domain" {
+  description = "Custom domain for the sync/migrate API Gateway"
+  type        = string
+  default     = "api.planyr.day"
+}

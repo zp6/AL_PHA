@@ -14,6 +14,10 @@ terraform {
       source  = "hashicorp/archive"
       version = "~> 2.0"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 4.40"
+    }
   }
 
   backend "s3" {
@@ -37,5 +41,13 @@ provider "aws" {
   }
 }
 
+provider "cloudflare" {
+  api_token = var.cloudflare_api_token
+}
+
 data "aws_caller_identity" "current" {}
 data "aws_region" "current" {}
+
+data "cloudflare_zone" "planyr" {
+  name = var.cloudflare_zone
+}
