@@ -13,28 +13,26 @@
 #   before any rule will route mail. Until then, the rule exists but
 #   is a no-op.
 
-# Enable Email Routing for the zone. `skip_wizard = true` tells
-# Cloudflare NOT to auto-create MX/SPF records — we manage those
-# explicitly below so they show up in Terraform plans.
-resource "cloudflare_email_routing_settings" "planyr" {
-  zone_id     = data.cloudflare_zone.planyr.id
-  enabled     = true
-  skip_wizard = true
-}
+# Email Routing is enabled at the zone level via the Cloudflare
+# dashboard rather than Terraform. The dashboard flag requires an
+# API token scope we don't have; managing it via dashboard is a
+# one-time operation per zone and avoids gating Terraform on a
+# permission we don't otherwise need.
 
 # MX records — point mail addressed to @planyr.day at Cloudflare's
-# mail-receiving infrastructure. Cloudflare publishes these specific
-# hostnames + priorities for Email Routing.
+# mail-receiving infrastructure. Priorities (71 / 41 / 90) match
+# Cloudflare's assignment shown in the dashboard's 'Required
+# records' panel for THIS zone. The numeric priorities are per-zone
+# advisory; what matters is they're distinct so resolvers know
+# the preferred order.
 resource "cloudflare_record" "mx_route1" {
   zone_id  = data.cloudflare_zone.planyr.id
   name     = "@"
   type     = "MX"
   value    = "route1.mx.cloudflare.net"
-  priority = 13
+  priority = 71
   proxied  = false
   comment  = "Email Routing — receive at @planyr.day"
-
-  depends_on = [cloudflare_email_routing_settings.planyr]
 }
 
 resource "cloudflare_record" "mx_route2" {
@@ -42,11 +40,9 @@ resource "cloudflare_record" "mx_route2" {
   name     = "@"
   type     = "MX"
   value    = "route2.mx.cloudflare.net"
-  priority = 86
+  priority = 41
   proxied  = false
   comment  = "Email Routing — receive at @planyr.day"
-
-  depends_on = [cloudflare_email_routing_settings.planyr]
 }
 
 resource "cloudflare_record" "mx_route3" {
@@ -54,11 +50,23 @@ resource "cloudflare_record" "mx_route3" {
   name     = "@"
   type     = "MX"
   value    = "route3.mx.cloudflare.net"
-  priority = 24
+  priority = 90
   proxied  = false
   comment  = "Email Routing — receive at @planyr.day"
+}
 
-  depends_on = [cloudflare_email_routing_settings.planyr]
+# DKIM — Cloudflare DKIM-signs forwarded mail using the
+# corresponding private key. The exact selector and public key
+# value come from Cloudflare's dashboard 'Required records' panel
+# (zone-specific). Without this record, Gmail and other receivers
+# may classify forwarded mail as spoofed.
+resource "cloudflare_record" "dkim_cf2024_1" {
+  zone_id = data.cloudflare_zone.planyr.id
+  name    = "cf2024-1._domainkey"
+  type    = "TXT"
+  value   = var.cloudflare_email_dkim_value
+  proxied = false
+  comment = "Cloudflare Email Routing DKIM key"
 }
 
 # SPF — declares Cloudflare's forwarders as authorized senders. When

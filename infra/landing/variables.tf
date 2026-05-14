@@ -14,3 +14,16 @@ variable "domain" {
   type        = string
   default     = "planyr.day"
 }
+
+variable "cloudflare_email_dkim_value" {
+  description = <<-EOT
+    DKIM TXT record value provided by Cloudflare Email Routing
+    for the zone. Visible in the Cloudflare dashboard under
+    Email → Email Routing → Settings → Required records, on the
+    row hostname `cf2024-1._domainkey`. Format begins with
+    `v=DKIM1; h=sha256; ...`. Per-zone value; rotate if/when
+    Cloudflare rotates the selector.
+  EOT
+  type        = string
+  sensitive   = false
+}
