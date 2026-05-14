@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:feedback/feedback.dart';
-import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_email_sender/flutter_email_sender.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -82,30 +81,31 @@ Future<void> sendBugReport(
   final body = buildBugReportBody(ctx);
 
   // Try flutter_email_sender first — when it works (a configured
-  // email app present), the tester gets a composer with the
-  // recipient, subject, body, AND screenshot pre-filled. No
-  // copy-paste needed.
+  // email app present on iOS/Android), the tester gets a composer
+  // with recipient + subject + body + screenshot all pre-filled.
+  // No copy-paste needed.
   //
-  // When it fails — most often "No email clients found!" on a
-  // dev/test device without a configured Mail/Gmail account —
-  // fall back to share_plus's generic OS share sheet so the
-  // tester can still pick AirDrop / Slack / Save to Drive /
-  // whatever they have. The body's first line is the recipient
-  // address, so the tester can paste it into the To: field in
-  // whichever app they choose.
+  // The package has no macOS implementation at all (throws
+  // MissingPluginException), so skip it there and go straight to
+  // the share-sheet fallback. On iOS/Android, a `PlatformException`
+  // with code "not_available" means no email client is configured
+  // — also fall through. Catch broadly so any other surprise
+  // (notably MissingPluginException on an unexpected platform)
+  // also degrades gracefully rather than blowing up the report.
   final screenshotFile = await _saveScreenshot(feedback.screenshot);
-  try {
-    await FlutterEmailSender.send(Email(
-      subject: subject,
-      recipients: [SupportConfig.supportEmail],
-      body: body,
-      attachmentPaths: [screenshotFile.path],
-      isHTML: false,
-    ));
-    return;
-  } on PlatformException {
-    // No email client / unreachable composer. Fall through to
-    // share_plus.
+  if (!Platform.isMacOS) {
+    try {
+      await FlutterEmailSender.send(Email(
+        subject: subject,
+        recipients: [SupportConfig.supportEmail],
+        body: body,
+        attachmentPaths: [screenshotFile.path],
+        isHTML: false,
+      ));
+      return;
+    } catch (_) {
+      // Fall through to share_plus.
+    }
   }
 
   await Share.shareXFiles(
