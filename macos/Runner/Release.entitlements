@@ -8,5 +8,15 @@
 	<true/>
 	<key>com.apple.security.files.user-selected.read-only</key>
 	<true/>
+	<!-- Required for flutter_secure_storage to reach the macOS
+	     Keychain from inside the sandbox (#97). Without this,
+	     SecItem* APIs return errSecMissingEntitlement and the
+	     plugin throws on its first call — which fires inside
+	     AuthRepository.loadTokens during app init, crashing the
+	     UI to a black window. -->
+	<key>com.apple.security.keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)day.planyr.app</string>
+	</array>
 </dict>
 </plist>
