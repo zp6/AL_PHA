@@ -1,8 +1,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for Cognito sign-in, the sync API, and any HTTPS
+         traffic. Flutter only adds this to debug/profile manifests
+         automatically (for hot reload); release builds must declare
+         it themselves or every socket open throws SocketException. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
-        android:label="planyr"
+        android:label="Planyr"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false">
         <activity
             android:name=".MainActivity"
             android:exported="true"

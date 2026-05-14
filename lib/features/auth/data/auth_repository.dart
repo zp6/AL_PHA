@@ -1,10 +1,52 @@
 import 'dart:convert';
 
 import 'package:amazon_cognito_identity_dart_2/cognito.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:planyr/features/auth/domain/auth_config.dart';
 import 'package:planyr/features/auth/domain/auth_state.dart';
+
+/// Minimal storage seam (#97). Lets unit tests swap in an in-memory
+/// store without going through the FlutterSecureStorage platform
+/// channel. Production code always uses [_SecureTokenStore].
+abstract class TokenStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+/// Production [TokenStore] — wraps FlutterSecureStorage's platform-
+/// backed crypto (Android Keystore / iOS+macOS Keychain).
+///
+/// Accessibility: `first_unlock_this_device` — the token is
+/// readable after the first device unlock following boot (background
+/// sync needs to refresh the access token in `onResume`, so
+/// `passcode` would lock that flow). `this_device` excludes the
+/// item from iCloud Keychain sync. Combined: the token lives only
+/// on this device, only after the user has unlocked at least once
+/// since boot.
+class _SecureTokenStore implements TokenStore {
+  static const _storage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+    mOptions: MacOsOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  );
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
 
 /// Handles Cognito auth via the native Dart SDK.
 /// No browser, deep links, or PKCE needed.
@@ -12,16 +54,31 @@ class AuthRepository {
   static const _tokensKey = 'auth_tokens';
   static const _userKey = 'auth_user';
 
+  /// Sentinel in `SharedPreferences` after the one-shot migration
+  /// from prefs → secure storage has run. Prevents repeatedly
+  /// re-reading prefs that we already cleared (also serves as the
+  /// breadcrumb that 'this install has been through the migration'
+  /// — useful for forensics if someone reports tokens going
+  /// missing).
+  static const _migrationFlagKey = 'auth_storage_migrated_to_secure_v1';
+
   final _userPool = CognitoUserPool(
     AuthConfig.userPoolId,
     AuthConfig.clientId,
   );
 
+  final TokenStore _store;
+
+  /// Default constructor uses the secure platform store. Tests
+  /// can inject a fake by passing [store].
+  AuthRepository({TokenStore? store})
+      : _store = store ?? _SecureTokenStore();
+
   // ── Persistence ──────────────────────────────────────
 
   Future<AuthTokens?> loadTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    final json = prefs.getString(_tokensKey);
+    await _migrateFromSharedPreferencesIfNeeded();
+    final json = await _store.read(_tokensKey);
     if (json == null) return null;
     return AuthTokens.fromJson(
       jsonDecode(json) as Map<String, dynamic>,
@@ -29,8 +86,8 @@ class AuthRepository {
   }
 
   Future<AuthUser?> loadUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final json = prefs.getString(_userKey);
+    await _migrateFromSharedPreferencesIfNeeded();
+    final json = await _store.read(_userKey);
     if (json == null) return null;
     return AuthUser.fromJson(
       jsonDecode(json) as Map<String, dynamic>,
@@ -38,19 +95,59 @@ class AuthRepository {
   }
 
   Future<void> saveTokens(AuthTokens tokens) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_tokensKey, jsonEncode(tokens.toJson()));
+    await _store.write(_tokensKey, jsonEncode(tokens.toJson()));
   }
 
   Future<void> saveUser(AuthUser user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_userKey, jsonEncode(user.toJson()));
+    await _store.write(_userKey, jsonEncode(user.toJson()));
   }
 
   Future<void> clear() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_tokensKey);
-    await prefs.remove(_userKey);
+    await _store.delete(_tokensKey);
+    await _store.delete(_userKey);
+    // Belt-and-suspenders: also clear any legacy values still in
+    // prefs. A user who hits sign-out before their first cold-
+    // start-after-upgrade would otherwise leave the prefs entry
+    // around indefinitely (since loadTokens is what triggers the
+    // migration). Cheap, and a clean sign-out should produce no
+    // tokens anywhere.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_tokensKey);
+      await prefs.remove(_userKey);
+    } catch (_) {
+      // SharedPreferences unavailable in some test contexts; not
+      // load-bearing.
+    }
+  }
+
+  /// One-shot copy from the pre-#97 `SharedPreferences`-backed
+  /// store into secure storage, then clears prefs. Idempotent —
+  /// the second call sees the migration flag and exits early.
+  ///
+  /// Runs on the first call to `loadTokens` / `loadUser` after an
+  /// upgrade. A user with no existing tokens (clean install) sees
+  /// only the flag-write — no migration to do.
+  Future<void> _migrateFromSharedPreferencesIfNeeded() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      return;
+    }
+    if (prefs.getBool(_migrationFlagKey) == true) return;
+
+    final tokens = prefs.getString(_tokensKey);
+    if (tokens != null) {
+      await _store.write(_tokensKey, tokens);
+      await prefs.remove(_tokensKey);
+    }
+    final user = prefs.getString(_userKey);
+    if (user != null) {
+      await _store.write(_userKey, user);
+      await prefs.remove(_userKey);
+    }
+    await prefs.setBool(_migrationFlagKey, true);
   }
 
   // ── Auth operations ──────────────────────────────────
