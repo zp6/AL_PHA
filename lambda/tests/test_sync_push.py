@@ -372,6 +372,229 @@ class SeriesTaskNaturalKeyTests(unittest.TestCase):
         mock_update.assert_not_called()
 
 
+class JunctionTombstoneTests(unittest.TestCase):
+    """`_upsert_junction` must persist tombstones even when no row
+    exists server-side, and respect a newer tombstone against a
+    racing add (#84). Otherwise a user's tag-remove intent can be
+    silently dropped depending on push ordering.
+    """
+
+    def test_tombstone_for_nonexistent_row_is_persisted(self):
+        # Repro: device B removes (X, T) before device A's add has
+        # landed server-side. The tombstone arrives first; no row to
+        # mark as deleted. Pre-fix, the function returned True with
+        # no write — so when A's add lands later, nothing remembers
+        # that the user removed the tag, and the row is alive again.
+        executes = []
+
+        def fake_execute(query, params=None):
+            executes.append((query, params))
+            return []
+
+        # Parent (`tasks`) row exists and is alive — the parent-
+        # deleted check bypasses for tombstones anyway, but be
+        # explicit for realism.
+        with patch.object(
+            sync_push, "execute_one", return_value=None,
+        ), patch.object(
+            sync_push, "execute", fake_execute,
+        ):
+            ok = sync_push._upsert_junction(
+                "task_tags", "task_id", "tag_id",
+                data={
+                    "task_id": "X",
+                    "tag_id": "T",
+                    "slot": 0,
+                },
+                updated_at=_datetime("2026-05-15T10:00:00+00:00"),
+                deleted=True,
+                user_id="u1",
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(
+            len(executes), 1,
+            "must persist the tombstone — pre-fix this was zero",
+        )
+        # The persisted write must be an INSERT with deleted_at set,
+        # not a no-op.
+        query_text = str(executes[0][0])
+        self.assertIn(
+            "INSERT", query_text.upper(),
+            "tombstone for a non-existent junction row must be "
+            "INSERTed so a later concurrent add can compare against "
+            "it (#84)",
+        )
+
+    def test_add_loses_to_newer_existing_tombstone(self):
+        # Reverse of the bug: A's add arrives at the server AFTER
+        # B's remove was already persisted. The existing row has
+        # deleted_at = T_b. A's add has updated_at = T_a < T_b.
+        # The add must be REJECTED — B's later remove wins.
+        executes = []
+
+        def fake_execute(query, params=None):
+            executes.append((query, params))
+            return []
+
+        t_b = _datetime("2026-05-15T10:00:00+00:00")
+        t_a = _datetime("2026-05-15T09:00:00+00:00")
+        select_calls = []
+
+        def fake_execute_one(query, params=None):
+            select_calls.append(params)
+            # 1: parent-deleted-at check on `tasks` (alive).
+            if len(select_calls) == 1:
+                return {"deleted_at": None}
+            # 2: existing junction row (tombstoned at T_b).
+            return {"deleted_at": t_b}
+
+        with patch.object(
+            sync_push, "execute_one", side_effect=fake_execute_one,
+        ), patch.object(
+            sync_push, "execute", fake_execute,
+        ):
+            ok = sync_push._upsert_junction(
+                "task_tags", "task_id", "tag_id",
+                data={
+                    "task_id": "X",
+                    "tag_id": "T",
+                    "slot": 0,
+                },
+                updated_at=t_a,
+                deleted=False,
+                user_id="u1",
+            )
+
+        self.assertFalse(
+            ok,
+            "add must lose to a newer existing tombstone — "
+            "otherwise B's later remove is silently undone by A's "
+            "earlier add (#84)",
+        )
+        self.assertEqual(
+            executes, [],
+            "no write should happen when the tombstone is newer",
+        )
+
+    def test_add_wins_against_older_existing_tombstone(self):
+        # Re-add scenario: a row was tombstoned a week ago. The user
+        # re-adds the tag now. The add wins — clears `deleted_at`
+        # and writes the new slot. Same behavior as pre-fix when
+        # the row existed; this test pins it down so the new
+        # timestamp-compare branch above doesn't accidentally
+        # reject this case too.
+        executes = []
+
+        def fake_execute(query, params=None):
+            executes.append((query, params))
+            return []
+
+        old_tombstone = _datetime("2026-05-08T10:00:00+00:00")
+        now_add = _datetime("2026-05-15T10:00:00+00:00")
+        select_calls = []
+
+        def fake_execute_one(query, params=None):
+            select_calls.append(params)
+            # 1: parent-deleted-at check on `tasks` (alive).
+            if len(select_calls) == 1:
+                return {"deleted_at": None}
+            # 2: existing junction row (tombstoned a week ago).
+            return {"deleted_at": old_tombstone}
+
+        with patch.object(
+            sync_push, "execute_one", side_effect=fake_execute_one,
+        ), patch.object(
+            sync_push, "execute", fake_execute,
+        ):
+            ok = sync_push._upsert_junction(
+                "task_tags", "task_id", "tag_id",
+                data={
+                    "task_id": "X",
+                    "tag_id": "T",
+                    "slot": 2,
+                },
+                updated_at=now_add,
+                deleted=False,
+                user_id="u1",
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(len(executes), 1)
+        query_text = str(executes[0][0])
+        self.assertIn(
+            "UPDATE", query_text.upper(),
+            "re-add must UPDATE — un-tombstoning the row and "
+            "applying the new slot",
+        )
+
+    def test_existing_alive_row_re_added_works_unchanged(self):
+        # Regression: the most common path (existing alive row,
+        # incoming add with new slot) must still UPDATE. This is
+        # the existing behavior; pin it so the timestamp-compare
+        # branch in the post-fix code doesn't break it.
+        executes = []
+        select_calls = []
+
+        def fake_execute(query, params=None):
+            executes.append((query, params))
+            return []
+
+        def fake_execute_one(query, params=None):
+            select_calls.append(params)
+            # 1: parent-deleted-at check on `tasks` (alive).
+            if len(select_calls) == 1:
+                return {"deleted_at": None}
+            # 2: existing junction row (alive).
+            return {"deleted_at": None}
+
+        with patch.object(
+            sync_push, "execute_one", side_effect=fake_execute_one,
+        ), patch.object(
+            sync_push, "execute", fake_execute,
+        ):
+            ok = sync_push._upsert_junction(
+                "task_tags", "task_id", "tag_id",
+                data={"task_id": "X", "tag_id": "T", "slot": 3},
+                updated_at=_datetime("2026-05-15T10:00:00+00:00"),
+                deleted=False,
+                user_id="u1",
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(len(executes), 1)
+        self.assertIn("UPDATE", str(executes[0][0]).upper())
+
+    def test_tombstone_on_alive_row_marks_deleted_unchanged(self):
+        # Regression for the existing happy-path tombstone behavior:
+        # a tombstone arriving against an alive row UPDATEs the row
+        # to set deleted_at. Pin this so the new INSERT branch above
+        # doesn't fire for the wrong case.
+        executes = []
+
+        def fake_execute(query, params=None):
+            executes.append((query, params))
+            return []
+
+        with patch.object(
+            sync_push, "execute_one",
+            return_value={"deleted_at": None},  # alive
+        ), patch.object(
+            sync_push, "execute", fake_execute,
+        ):
+            ok = sync_push._upsert_junction(
+                "task_tags", "task_id", "tag_id",
+                data={"task_id": "X", "tag_id": "T", "slot": 0},
+                updated_at=_datetime("2026-05-15T10:00:00+00:00"),
+                deleted=True,
+                user_id="u1",
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(len(executes), 1)
+        self.assertIn("UPDATE", str(executes[0][0]).upper())
+
+
 class ParentDeletedGuardTests(unittest.TestCase):
     """`sync_push` must refuse to upsert child rows whose server-
     side parent is soft-deleted (#45). Otherwise an out-of-date

@@ -555,11 +555,47 @@ def _upsert_junction(table, key1, key2, data, updated_at, deleted, user_id):
                 ),
                 (updated_at, k1, k2),
             )
+        else:
+            # #84: a tombstone for a non-existent junction row used
+            # to return True with no write — letting a later
+            # concurrent add silently win even though the user's
+            # intent was to remove. Persist the tombstone as an
+            # INSERT so the add path below can compare its own
+            # timestamp against the tombstone's `deleted_at` and
+            # back off when the remove came after. `slot = 0` is a
+            # placeholder; the row is logically dead.
+            execute(
+                sql.SQL(
+                    "INSERT INTO {tbl} ({k1}, {k2}, {s}, {da}, {synced}) "
+                    "VALUES (%s, %s, %s, %s, NOW())"
+                ).format(
+                    tbl=_ident(table),
+                    k1=_ident(key1),
+                    k2=_ident(key2),
+                    s=_ident("slot"),
+                    da=_ident("deleted_at"),
+                    synced=_ident("synced_at"),
+                ),
+                (k1, k2, 0, updated_at),
+            )
         return True
 
     slot = data.get("slot", 0)
 
     if existing:
+        # #84: if the existing row is a tombstone whose deleted_at
+        # is newer than this add's timestamp, the user's remove
+        # happened after the add — respect it and reject. Without
+        # this, the add resurrects the row and B's later-in-time
+        # remove is silently undone.
+        existing_tombstone = existing.get("deleted_at")
+        if existing_tombstone is not None and updated_at <= existing_tombstone:
+            logger.info(
+                "  → rejected: existing tombstone is newer "
+                "(deleted_at=%s, incoming=%s)",
+                existing_tombstone, updated_at,
+            )
+            return False
         execute(
             sql.SQL(
                 "UPDATE {tbl} SET {s} = %s, {da} = NULL, "
