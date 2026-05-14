@@ -57,13 +57,22 @@ class _PlanyrAppState extends ConsumerState<PlanyrApp>
     // screenshot + annotation overlay via BetterFeedback.of(context).
     // No overhead until invoked.
     //
-    // Theme defaults to FeedbackThemeData.light() always — without
-    // the explicit darkTheme + themeMode, the overlay rendered
-    // black-on-dark text when the user's app was in dark mode and
-    // the description sheet became unreadable.
+    // The dark theme is custom because feedback v3.1.0's built-in
+    // FeedbackThemeData.dark() only overrides
+    // bottomSheetDescriptionStyle to white but forgets
+    // bottomSheetTextInputStyle — the typed description text stays
+    // black-on-dark and is unreadable.
     return BetterFeedback(
       theme: FeedbackThemeData.light(),
-      darkTheme: FeedbackThemeData.dark(),
+      darkTheme: FeedbackThemeData(
+        background: Colors.grey.shade700,
+        feedbackSheetColor: const Color(0xFF303030),
+        bottomSheetDescriptionStyle:
+            const TextStyle(color: Colors.white),
+        bottomSheetTextInputStyle:
+            const TextStyle(color: Colors.white),
+        brightness: Brightness.dark,
+      ),
       themeMode: prefs.themeMode,
       child: MaterialApp.router(
         title: 'Planyr',

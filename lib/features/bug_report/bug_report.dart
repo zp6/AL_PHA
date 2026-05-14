@@ -1,12 +1,9 @@
-import 'dart:io' show File, Platform;
-import 'dart:typed_data';
+import 'dart:io' show Platform;
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:feedback/feedback.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
 import 'package:planyr/features/auth/providers/auth_providers.dart';
@@ -78,13 +75,22 @@ Future<void> sendBugReport(
 ) async {
   final ctx = await _gatherContext(feedback.text, ref);
 
-  // Persist the screenshot so share_plus can attach it. Use the OS
-  // temp directory; the file is unique per call and the OS reaps
-  // the tmp dir eventually.
-  final attachment = await _saveScreenshot(feedback.screenshot);
-
+  // Pass the screenshot bytes directly to share_plus as an
+  // in-memory XFile. Writing to getTemporaryDirectory() and handing
+  // share_plus the path looked clean but broke on the sandboxed
+  // macOS app — share_plus's NSSharingService sees a different
+  // view of the filesystem from the app process and the file
+  // wasn't reachable (PathNotFoundException at the share step).
+  // XFile.fromData lets share_plus stage the bytes itself in a
+  // location its extension can actually read.
   await Share.shareXFiles(
-    [XFile(attachment.path, mimeType: 'image/png')],
+    [
+      XFile.fromData(
+        feedback.screenshot,
+        name: 'planyr-bug-${DateTime.now().millisecondsSinceEpoch}.png',
+        mimeType: 'image/png',
+      ),
+    ],
     subject:
         '${SupportConfig.bugReportSubjectPrefix} — ${ctx.appVersion}',
     text: buildBugReportBody(ctx),
@@ -130,13 +136,3 @@ Future<String> _platformLabel() async {
   return Platform.operatingSystem;
 }
 
-Future<File> _saveScreenshot(Uint8List bytes) async {
-  final dir = await getTemporaryDirectory();
-  final path = p.join(
-    dir.path,
-    'planyr-bug-${DateTime.now().millisecondsSinceEpoch}.png',
-  );
-  final f = File(path);
-  await f.writeAsBytes(bytes, flush: true);
-  return f;
-}
