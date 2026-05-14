@@ -1,9 +1,14 @@
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
+import 'dart:typed_data';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:feedback/feedback.dart';
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter_email_sender/flutter_email_sender.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import 'package:share_plus/share_plus.dart';
 
 import 'package:planyr/features/auth/providers/auth_providers.dart';
@@ -31,20 +36,18 @@ class BugReportContext {
   });
 }
 
-/// Renders the email/share body. Pure — no I/O. Kept separate from
-/// the send path so tests can assert on exact lines.
+/// Renders the email body. Pure — no I/O. Kept separate from the
+/// send path so tests can assert on exact lines.
 ///
-/// Includes the recipient at the top because we route through
-/// `share_plus` (no `To:` pre-fill), so the tester pastes it into
-/// the email app's recipient field. For the closed beta with
-/// technical testers, that one-step paste is preferable to the
-/// brittleness of `flutter_email_sender` (which fails entirely if
-/// no email app with a configured account is installed).
+/// The first line is the recipient address. flutter_email_sender's
+/// happy path drops this into the composer's To: field
+/// automatically — but if we have to fall back to share_plus
+/// (e.g., no email client on macOS, or some other failure), the
+/// recipient is at least visible at the top of the message body
+/// so the tester can paste it into their app's To: field manually.
 String buildBugReportBody(BugReportContext ctx) {
   final buffer = StringBuffer();
   buffer.writeln('To: ${SupportConfig.supportEmail}');
-  buffer.writeln('(Paste the address above into your email app\'s '
-      'To: field.)');
   buffer.writeln();
   buffer.writeln('— TESTER DESCRIPTION (annotated screenshot attached) —');
   buffer.writeln();
@@ -74,26 +77,47 @@ Future<void> sendBugReport(
   WidgetRef ref,
 ) async {
   final ctx = await _gatherContext(feedback.text, ref);
+  final subject =
+      '${SupportConfig.bugReportSubjectPrefix} — ${ctx.appVersion}';
+  final body = buildBugReportBody(ctx);
 
-  // Pass the screenshot bytes directly to share_plus as an
-  // in-memory XFile. Writing to getTemporaryDirectory() and handing
-  // share_plus the path looked clean but broke on the sandboxed
-  // macOS app — share_plus's NSSharingService sees a different
-  // view of the filesystem from the app process and the file
-  // wasn't reachable (PathNotFoundException at the share step).
-  // XFile.fromData lets share_plus stage the bytes itself in a
-  // location its extension can actually read.
+  // Try flutter_email_sender first — when it works (a configured
+  // email app present), the tester gets a composer with the
+  // recipient, subject, body, AND screenshot pre-filled. No
+  // copy-paste needed.
+  //
+  // When it fails — most often "No email clients found!" on a
+  // dev/test device without a configured Mail/Gmail account —
+  // fall back to share_plus's generic OS share sheet so the
+  // tester can still pick AirDrop / Slack / Save to Drive /
+  // whatever they have. The body's first line is the recipient
+  // address, so the tester can paste it into the To: field in
+  // whichever app they choose.
+  final screenshotFile = await _saveScreenshot(feedback.screenshot);
+  try {
+    await FlutterEmailSender.send(Email(
+      subject: subject,
+      recipients: [SupportConfig.supportEmail],
+      body: body,
+      attachmentPaths: [screenshotFile.path],
+      isHTML: false,
+    ));
+    return;
+  } on PlatformException {
+    // No email client / unreachable composer. Fall through to
+    // share_plus.
+  }
+
   await Share.shareXFiles(
     [
       XFile.fromData(
         feedback.screenshot,
-        name: 'planyr-bug-${DateTime.now().millisecondsSinceEpoch}.png',
+        name: p.basename(screenshotFile.path),
         mimeType: 'image/png',
       ),
     ],
-    subject:
-        '${SupportConfig.bugReportSubjectPrefix} — ${ctx.appVersion}',
-    text: buildBugReportBody(ctx),
+    subject: subject,
+    text: body,
   );
 }
 
@@ -115,6 +139,23 @@ Future<BugReportContext> _gatherContext(
     lastSyncTime: sync.lastSyncTime,
     deviceId: deviceId,
   );
+}
+
+/// Writes the screenshot bytes to a temp file so
+/// `flutter_email_sender` can attach it. The macOS sandbox issue
+/// we hit earlier with share_plus + temp paths doesn't apply here:
+/// flutter_email_sender hands the path to the email composer
+/// (Mail/Gmail/Outlook) which runs in the same app process and
+/// can read the file directly.
+Future<File> _saveScreenshot(Uint8List bytes) async {
+  final dir = await getTemporaryDirectory();
+  final path = p.join(
+    dir.path,
+    'planyr-bug-${DateTime.now().millisecondsSinceEpoch}.png',
+  );
+  final f = File(path);
+  await f.writeAsBytes(bytes, flush: true);
+  return f;
 }
 
 /// "iOS 17.4 on iPhone 15" / "Android 14 on Pixel 8 Pro" /

@@ -19,9 +19,10 @@ void main() {
         deviceId: '59334967-aaaa-bbbb-cccc-deadbeef0001',
       ));
 
-      // Recipient must be at the top — we route through share_plus
-      // which doesn't pre-fill the To: field, so the tester pastes
-      // it manually.
+      // Recipient at the top — flutter_email_sender pre-fills the
+      // composer's To: field automatically, but if the send falls
+      // back to share_plus (no email client), this is the line the
+      // tester pastes into their app's To: field manually.
       expect(body, contains('To: ${SupportConfig.supportEmail}'));
 
       // Description block + clear delimiter so the reviewer can

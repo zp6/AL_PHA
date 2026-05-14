@@ -49,5 +49,16 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Android 11+ (API 30) restricts cross-app visibility by
+             default. Without this declaration, queryIntentActivities
+             for mailto: returns empty and flutter_email_sender
+             reports "No email clients found" even when Gmail is
+             installed. Lets the in-app bug-report flow (#77) reach
+             an installed email composer to pre-fill the recipient
+             and attach the screenshot. -->
+        <intent>
+            <action android:name="android.intent.action.SENDTO"/>
+            <data android:scheme="mailto"/>
+        </intent>
     </queries>
 </manifest>
