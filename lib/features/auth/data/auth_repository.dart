@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:amazon_cognito_identity_dart_2/cognito.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -9,15 +10,18 @@ import 'package:planyr/features/auth/domain/auth_state.dart';
 
 /// Minimal storage seam (#97). Lets unit tests swap in an in-memory
 /// store without going through the FlutterSecureStorage platform
-/// channel. Production code always uses [_SecureTokenStore].
+/// channel. Production code uses [_SecureTokenStore] on iOS /
+/// Android and [_PrefsTokenStore] on macOS (see [_defaultStore]
+/// for the rationale).
 abstract class TokenStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
 }
 
-/// Production [TokenStore] — wraps FlutterSecureStorage's platform-
-/// backed crypto (Android Keystore / iOS+macOS Keychain).
+/// Production [TokenStore] for iOS + Android — wraps
+/// FlutterSecureStorage's platform-backed crypto (Android
+/// Keystore / iOS Keychain).
 ///
 /// Accessibility: `first_unlock_this_device` — the token is
 /// readable after the first device unlock following boot (background
@@ -48,6 +52,43 @@ class _SecureTokenStore implements TokenStore {
   Future<void> delete(String key) => _storage.delete(key: key);
 }
 
+/// SharedPreferences-backed [TokenStore]. Used on macOS only, where
+/// the sandboxed + ad-hoc-signed build can't reach Keychain even
+/// with the `keychain-access-groups` entitlement set (SecItem* APIs
+/// return errSecMissingEntitlement -34018 unless the app is signed
+/// with a paid Apple Developer cert). The dev container is local
+/// machine only — the security gap of plaintext-on-disk tokens
+/// there is accepted while macOS dogfood-only. Once we ship a
+/// signed macOS build (Mac App Store or notarized direct
+/// distribution), swap this back to [_SecureTokenStore].
+class _PrefsTokenStore implements TokenStore {
+  @override
+  Future<String?> read(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(key);
+  }
+
+  @override
+  Future<void> write(String key, String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(key, value);
+  }
+
+  @override
+  Future<void> delete(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(key);
+  }
+}
+
+TokenStore _defaultStore() {
+  // macOS sandbox + ad-hoc signing path. iOS + Android get the
+  // real platform secure store; macOS dev container stays on
+  // prefs until we have a signed Mac distribution.
+  if (Platform.isMacOS) return _PrefsTokenStore();
+  return _SecureTokenStore();
+}
+
 /// Handles Cognito auth via the native Dart SDK.
 /// No browser, deep links, or PKCE needed.
 class AuthRepository {
@@ -69,10 +110,11 @@ class AuthRepository {
 
   final TokenStore _store;
 
-  /// Default constructor uses the secure platform store. Tests
-  /// can inject a fake by passing [store].
+  /// Default constructor uses the platform-appropriate store
+  /// ([_SecureTokenStore] on iOS / Android, [_PrefsTokenStore] on
+  /// macOS). Tests inject a fake via [store].
   AuthRepository({TokenStore? store})
-      : _store = store ?? _SecureTokenStore();
+      : _store = store ?? _defaultStore();
 
   // ── Persistence ──────────────────────────────────────
 
@@ -128,7 +170,13 @@ class AuthRepository {
   /// Runs on the first call to `loadTokens` / `loadUser` after an
   /// upgrade. A user with no existing tokens (clean install) sees
   /// only the flag-write — no migration to do.
+  ///
+  /// Skipped entirely when the store is itself prefs-backed (i.e.,
+  /// the macOS fallback path) — copying from prefs to prefs and
+  /// then deleting prefs would silently destroy the user's tokens.
   Future<void> _migrateFromSharedPreferencesIfNeeded() async {
+    if (_store is _PrefsTokenStore) return;
+
     final SharedPreferences prefs;
     try {
       prefs = await SharedPreferences.getInstance();
