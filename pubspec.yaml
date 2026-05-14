@@ -46,12 +46,14 @@ dependencies:
 
   # In-app bug reporting (#77). `feedback` captures an annotated
   # screenshot + description; the rest assemble platform/version
-  # metadata; `flutter_email_sender` opens the native email composer
-  # with the screenshot attached.
+  # metadata; `share_plus` routes the report + attachment through
+  # the OS share sheet so the tester can pick Gmail / Outlook /
+  # Slack / Mail / save-to-Drive / whatever they have, without
+  # requiring a specific email app with a configured account.
   feedback: ^3.1.0
   device_info_plus: ^11.2.0
   package_info_plus: ^8.1.2
-  flutter_email_sender: ^7.0.0
+  share_plus: ^10.1.4
 dev_dependencies:
   flutter_test:
     sdk: flutter

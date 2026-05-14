@@ -56,7 +56,15 @@ class _PlanyrAppState extends ConsumerState<PlanyrApp>
     // BetterFeedback wraps the app so any screen can trigger the
     // screenshot + annotation overlay via BetterFeedback.of(context).
     // No overhead until invoked.
+    //
+    // Theme defaults to FeedbackThemeData.light() always — without
+    // the explicit darkTheme + themeMode, the overlay rendered
+    // black-on-dark text when the user's app was in dark mode and
+    // the description sheet became unreadable.
     return BetterFeedback(
+      theme: FeedbackThemeData.light(),
+      darkTheme: FeedbackThemeData.dark(),
+      themeMode: prefs.themeMode,
       child: MaterialApp.router(
         title: 'Planyr',
         debugShowCheckedModeBanner: false,

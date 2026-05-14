@@ -1,13 +1,13 @@
-import 'dart:io' show Directory, File, Platform;
+import 'dart:io' show File, Platform;
 import 'dart:typed_data';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:feedback/feedback.dart';
-import 'package:flutter_email_sender/flutter_email_sender.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:share_plus/share_plus.dart';
 
 import 'package:planyr/features/auth/providers/auth_providers.dart';
 import 'package:planyr/features/sync/providers/sync_providers.dart';
@@ -34,10 +34,21 @@ class BugReportContext {
   });
 }
 
-/// Renders the email body. Pure — no I/O. Kept separate from the
-/// send path so tests can assert on exact lines.
+/// Renders the email/share body. Pure — no I/O. Kept separate from
+/// the send path so tests can assert on exact lines.
+///
+/// Includes the recipient at the top because we route through
+/// `share_plus` (no `To:` pre-fill), so the tester pastes it into
+/// the email app's recipient field. For the closed beta with
+/// technical testers, that one-step paste is preferable to the
+/// brittleness of `flutter_email_sender` (which fails entirely if
+/// no email app with a configured account is installed).
 String buildBugReportBody(BugReportContext ctx) {
   final buffer = StringBuffer();
+  buffer.writeln('To: ${SupportConfig.supportEmail}');
+  buffer.writeln('(Paste the address above into your email app\'s '
+      'To: field.)');
+  buffer.writeln();
   buffer.writeln('— TESTER DESCRIPTION (annotated screenshot attached) —');
   buffer.writeln();
   buffer.writeln(ctx.userDescription);
@@ -57,29 +68,27 @@ String buildBugReportBody(BugReportContext ctx) {
 }
 
 /// Captures app + device metadata, lets the feedback package
-/// collect a screenshot + description, and opens the native email
-/// composer with the bug report pre-filled. Called from the
-/// "Report Issue" menu item.
+/// collect a screenshot + description, and opens the OS share
+/// sheet with the bug report pre-filled. Tester picks their
+/// preferred app (Gmail / Mail / Outlook / Slack / save to Drive)
+/// from the sheet.
 Future<void> sendBugReport(
   UserFeedback feedback,
   WidgetRef ref,
 ) async {
   final ctx = await _gatherContext(feedback.text, ref);
 
-  // Persist the screenshot so flutter_email_sender can attach it.
-  // Use the OS temp directory; the file is unique per call and the
-  // OS reaps the tmp dir eventually.
+  // Persist the screenshot so share_plus can attach it. Use the OS
+  // temp directory; the file is unique per call and the OS reaps
+  // the tmp dir eventually.
   final attachment = await _saveScreenshot(feedback.screenshot);
 
-  final email = Email(
-    subject: '${SupportConfig.bugReportSubjectPrefix} — ${ctx.appVersion}',
-    recipients: [SupportConfig.supportEmail],
-    body: buildBugReportBody(ctx),
-    attachmentPaths: [attachment.path],
-    isHTML: false,
+  await Share.shareXFiles(
+    [XFile(attachment.path, mimeType: 'image/png')],
+    subject:
+        '${SupportConfig.bugReportSubjectPrefix} — ${ctx.appVersion}',
+    text: buildBugReportBody(ctx),
   );
-
-  await FlutterEmailSender.send(email);
 }
 
 Future<BugReportContext> _gatherContext(
@@ -131,8 +140,3 @@ Future<File> _saveScreenshot(Uint8List bytes) async {
   await f.writeAsBytes(bytes, flush: true);
   return f;
 }
-
-/// Defensive: some test contexts can't resolve a tmp dir. Only used
-/// in production but exposed so tests verifying the cleanup of the
-/// tmp directory don't pull in path_provider's plugin channel.
-Directory? debugLastTmpDir;

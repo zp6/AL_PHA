@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:planyr/features/bug_report/bug_report.dart';
+import 'package:planyr/shared/support_config.dart';
 
 /// Covers the email-body builder for #77. Pure formatting; the
 /// rest of the flow (platform plugins, mail composer) isn't
@@ -17,6 +18,11 @@ void main() {
         lastSyncTime: DateTime.utc(2026, 5, 14, 12, 0),
         deviceId: '59334967-aaaa-bbbb-cccc-deadbeef0001',
       ));
+
+      // Recipient must be at the top — we route through share_plus
+      // which doesn't pre-fill the To: field, so the tester pastes
+      // it manually.
+      expect(body, contains('To: ${SupportConfig.supportEmail}'));
 
       // Description block + clear delimiter so the reviewer can
       // see at a glance what's tester-written vs. auto-collected.
