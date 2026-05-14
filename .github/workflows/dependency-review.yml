@@ -1,0 +1,29 @@
+name: dependency-review
+
+# Runs on every PR — fails CI if a new (or bumped) transitive
+# dependency introduces a known high+ severity CVE. Catches the
+# case where a Dependabot 'patch' bump pulls in a vulnerable
+# sub-dependency that pub / pip resolved.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          # Block only on high+ — Dependabot weekly PRs cover the
+          # rest. Stops PRs from regressing security posture
+          # without becoming a nag on every minor advisory.
+          fail-on-severity: high
+          # Comment a summary in the PR thread so the reviewer
+          # doesn't have to dig through the workflow log.
+          comment-summary-in-pr: always

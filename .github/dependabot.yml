@@ -1,0 +1,49 @@
+# Dependabot config (#99 — software supply chain).
+#
+# Weekly grouped PRs keep noise manageable for a solo dev. Security
+# alerts fire immediately on CVE discovery regardless of the
+# schedule below — bump-PRs for known CVEs jump the queue.
+version: 2
+updates:
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      flutter-deps:
+        patterns: ["*"]
+    labels: ["dependencies", "frontend"]
+
+  - package-ecosystem: pip
+    directory: /lambda
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      lambda-deps:
+        patterns: ["*"]
+    labels: ["dependencies", "backend"]
+
+  - package-ecosystem: terraform
+    directory: /infra
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "infra"]
+
+  - package-ecosystem: terraform
+    directory: /infra/landing
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "infra"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    labels: ["dependencies", "devops"]

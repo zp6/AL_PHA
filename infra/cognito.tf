@@ -9,11 +9,20 @@ resource "aws_cognito_user_pool" "main" {
   username_attributes      = ["email"]
   auto_verified_attributes = ["email"]
 
+  # Password policy (#100). NIST 800-63B prefers length-over-
+  # complexity, but Cognito's free tier doesn't include the
+  # HaveIBeenPwned cross-reference (only Plus does), so a longer
+  # length + a symbol requirement is the practical intermediate
+  # for protection against credential-stuffing on a reused password.
+  #
+  # Bumping these affects only NEW passwords (or password resets).
+  # Existing accounts keep their grandfathered passwords until
+  # they change them. No forced sign-out.
   password_policy {
-    minimum_length                   = 8
+    minimum_length                   = 12
     require_lowercase                = true
     require_numbers                  = true
-    require_symbols                  = false
+    require_symbols                  = true
     require_uppercase                = true
     temporary_password_validity_days = 7
   }
