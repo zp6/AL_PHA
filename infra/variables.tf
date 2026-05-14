@@ -74,3 +74,23 @@ variable "api_domain" {
   type        = string
   default     = "api.planyr.day"
 }
+
+# ─── Ops alerting (#65) ──────────────────────────────────────────────
+
+variable "ops_alert_email" {
+  description = <<-EOT
+    Destination for CloudWatch alarm notifications (silent
+    transaction rollbacks, skipped rows in sync_push, Lambda 5xx
+    spikes, RDS storage low, Cognito auth failure spikes). AWS
+    sends a confirmation email on first apply — must be clicked
+    before alarms can deliver.
+  EOT
+  type        = string
+  default     = "adrong@gmail.com"
+}
+
+variable "lambda_log_retention_days" {
+  description = "CloudWatch log retention for Lambda functions"
+  type        = number
+  default     = 30
+}
