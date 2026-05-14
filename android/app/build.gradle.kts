@@ -20,10 +20,14 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "day.planyr.app"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
+        // minSdk: tracks Flutter's default (currently API 24,
+        // Android 7.0). flutter_secure_storage's
+        // `encryptedSharedPreferences: true` mode needs API 23+
+        // (androidx.security:security-crypto). If Flutter ever
+        // lowers its default below 23, override here — devices
+        // on API 21-22 would otherwise throw at the first secure-
+        // storage call in AuthRepository.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
