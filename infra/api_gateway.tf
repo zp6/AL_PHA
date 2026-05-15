@@ -45,9 +45,10 @@ resource "aws_apigatewayv2_stage" "default" {
 locals {
   # Routes that require Cognito auth.
   authed_routes = {
-    "POST /sync/push"  = "sync_push"
-    "POST /sync/pull"  = "sync_pull"
-    "GET /sync/status" = "sync_status"
+    "POST /sync/push"      = "sync_push"
+    "POST /sync/pull"      = "sync_pull"
+    "GET /sync/status"     = "sync_status"
+    "POST /account/delete" = "account_delete"
   }
 
   # Routes that do NOT require auth (migration uses transfer codes).

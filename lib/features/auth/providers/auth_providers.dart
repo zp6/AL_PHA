@@ -2,6 +2,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'package:planyr/features/auth/data/auth_repository.dart';
 import 'package:planyr/features/auth/domain/auth_state.dart';
+import 'package:planyr/features/sync/providers/sync_providers.dart';
+import 'package:planyr/shared/database.dart';
+import 'package:planyr/shared/providers.dart';
 
 part 'auth_providers.g.dart';
 
@@ -77,6 +80,56 @@ class Auth extends _$Auth {
   Future<void> signOut() async {
     await _repo.clear();
     state = (user: null, tokens: null);
+  }
+
+  /// Permanently delete the signed-in user's account (#98 slice).
+  ///
+  /// Server-side: soft-deletes user-owned rows, removes the Cognito
+  /// user. Local-side after success: wipes the Drift DB (so a
+  /// future re-signup with the same email starts clean) and clears
+  /// the stored tokens.
+  ///
+  /// Throws if the server call fails — caller should leave the
+  /// account intact and surface an error. Throwing instead of
+  /// half-completing avoids the "Cognito user gone but local data
+  /// still here" half-state.
+  Future<void> deleteAccount() async {
+    final accessToken = await getAccessToken();
+    if (accessToken == null) {
+      throw StateError(
+        'Account deletion requires a valid session — sign in again',
+      );
+    }
+    final api = ref.read(syncApiClientProvider);
+    await api.deleteAccount(accessToken: accessToken);
+
+    // Server delete succeeded. Now wipe local state.
+    final db = ref.read(planyrDatabaseProvider);
+    await _wipeLocalDatabase(db);
+    await _repo.clear();
+    state = (user: null, tokens: null);
+  }
+
+  /// Drops every row in every user-data table. Schema stays
+  /// intact so the next sign-in pulls fresh from cloud.
+  Future<void> _wipeLocalDatabase(PlanyrDatabase db) async {
+    await db.transaction(() async {
+      // Order matters: child tables first so FK constraints are
+      // satisfied. The list mirrors the schema; if a new table is
+      // added in a future migration, add it here too.
+      await db.customStatement('DELETE FROM task_tags');
+      await db.customStatement('DELETE FROM series_tags');
+      await db.customStatement('DELETE FROM subtasks');
+      await db.customStatement('DELETE FROM task_notes');
+      await db.customStatement('DELETE FROM markers');
+      await db.customStatement('DELETE FROM tasks');
+      await db.customStatement('DELETE FROM board_columns');
+      await db.customStatement('DELETE FROM boards');
+      await db.customStatement('DELETE FROM recurring_series');
+      await db.customStatement('DELETE FROM tags');
+      await db.customStatement('DELETE FROM deleted_records');
+      await db.customStatement('DELETE FROM sync_meta');
+    });
   }
 
   /// Get a valid access token, refreshing if needed.

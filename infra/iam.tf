@@ -62,3 +62,21 @@ resource "aws_iam_role_policy" "lambda_s3" {
   role   = aws_iam_role.lambda.id
   policy = data.aws_iam_policy_document.lambda_s3.json
 }
+
+# Cognito admin-delete-user — used by the account_delete Lambda
+# (#98 slice). Scoped to the single user pool this stack manages;
+# no wildcard. The Lambda still authenticates the caller via the
+# JWT authorizer before invoking AdminDeleteUser, so this grant
+# is a least-privilege backstop, not the primary check.
+data "aws_iam_policy_document" "lambda_cognito_delete" {
+  statement {
+    actions   = ["cognito-idp:AdminDeleteUser"]
+    resources = [aws_cognito_user_pool.main.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "lambda_cognito_delete" {
+  name   = "cognito-admin-delete-user"
+  role   = aws_iam_role.lambda.id
+  policy = data.aws_iam_policy_document.lambda_cognito_delete.json
+}

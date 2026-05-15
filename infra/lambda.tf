@@ -23,6 +23,7 @@ locals {
     sync_status      = { handler = "sync_status.lambda_handler", desc = "GET /sync/status" }
     migrate_upload   = { handler = "migrate_upload.lambda_handler", desc = "POST /migrate/upload" }
     migrate_download = { handler = "migrate_download.lambda_handler", desc = "POST /migrate/download/{code}" }
+    account_delete   = { handler = "account_delete.lambda_handler", desc = "POST /account/delete (#98 slice)" }
   }
 }
 

@@ -394,6 +394,24 @@ class _AccountSection extends ConsumerWidget {
               ),
             ),
           ),
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                  side: BorderSide(color: theme.colorScheme.error),
+                ),
+                onPressed: () => _confirmDeleteAccount(
+                  context,
+                  authNotifier,
+                ),
+                child: const Text('Delete Account'),
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
         ],
       );
@@ -463,6 +481,54 @@ class _AccountSection extends ConsumerWidget {
       ),
     );
     if (confirmed == true) await authNotifier.signOut();
+  }
+
+  Future<void> _confirmDeleteAccount(
+    BuildContext context,
+    Auth authNotifier,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final errorColor = Theme.of(context).colorScheme.error;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Account'),
+        content: const Text(
+          'This permanently deletes your Planyr account and all '
+          'cloud data: tasks, boards, notes, tags, sync history. '
+          'The app on this device will reset to a fresh state.\n\n'
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete Account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await authNotifier.deleteAccount();
+      // Auth state flipped to (user: null). The router's
+      // sign-in-required redirect handles the navigation to the
+      // sign-in screen.
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Could not delete account: $e'),
+          backgroundColor: errorColor,
+        ),
+      );
+    }
   }
 
   Future<void> _showSignInDialog(

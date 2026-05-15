@@ -83,6 +83,26 @@ class SyncApiClient {
     );
   }
 
+  /// Permanently delete the signed-in user's account (#98 slice).
+  /// Server soft-deletes all user-owned rows and removes the
+  /// Cognito user. Caller is responsible for clearing local state
+  /// + tokens after a successful response.
+  Future<void> deleteAccount({required String accessToken}) async {
+    final response = await _post(
+      '/account/delete',
+      accessToken: accessToken,
+      body: const {},
+    );
+
+    if (response.statusCode != 200) {
+      final json = jsonDecode(response.body) as Map<String, dynamic>;
+      throw SyncApiException(
+        json['error']?.toString() ??
+            'Account deletion failed (${response.statusCode})',
+      );
+    }
+  }
+
   /// Get sync status for the authenticated user.
   Future<Map<String, dynamic>> status({
     required String accessToken,
