@@ -81,10 +81,7 @@ void main() {
     });
 
     test('parses comma-separated values preserving rule order', () {
-      expect(
-        rruleByMonthDays('FREQ=MONTHLY;BYMONTHDAY=13,15'),
-        [13, 15],
-      );
+      expect(rruleByMonthDays('FREQ=MONTHLY;BYMONTHDAY=13,15'), [13, 15]);
     });
   });
 
@@ -157,11 +154,13 @@ void main() {
       final source = DateTime.utc(2026, 1, 7);
       expect(
         shouldRecurOnWeek(source, DateTime.utc(2026, 4, 6), rrule),
-        isTrue, reason: 'Apr 6 week (Apr 6–12) contains the 7th',
+        isTrue,
+        reason: 'Apr 6 week (Apr 6–12) contains the 7th',
       );
       expect(
         shouldRecurOnWeek(source, DateTime.utc(2026, 4, 13), rrule),
-        isFalse, reason: 'Apr 13 week (Apr 13–19) does not',
+        isFalse,
+        reason: 'Apr 13 week (Apr 13–19) does not',
       );
     });
   });
@@ -315,26 +314,17 @@ void main() {
     test('weekly returns BYDAY positions', () {
       const rrule = 'FREQ=WEEKLY;BYDAY=MO,WE,FR';
       final source = mar23;
-      expect(
-        scheduledDaysForWeek(rrule, mar30, source),
-        {0, 2, 4},
-      );
+      expect(scheduledDaysForWeek(rrule, mar30, source), {0, 2, 4});
     });
 
     test('daily without BYDAY returns all 7 weekday positions', () {
       const rrule = 'FREQ=DAILY';
-      expect(
-        scheduledDaysForWeek(rrule, mar30, mar23),
-        {0, 1, 2, 3, 4, 5, 6},
-      );
+      expect(scheduledDaysForWeek(rrule, mar30, mar23), {0, 1, 2, 3, 4, 5, 6});
     });
 
     test('daily with BYDAY honors the filter', () {
       const rrule = 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR';
-      expect(
-        scheduledDaysForWeek(rrule, mar30, mar23),
-        {0, 1, 2, 3, 4},
-      );
+      expect(scheduledDaysForWeek(rrule, mar30, mar23), {0, 1, 2, 3, 4});
     });
 
     test('monthly returns the weekday position of the anchor in '
@@ -361,10 +351,10 @@ void main() {
       // May 13 is Wednesday (pos 2), May 15 is Friday (pos 4).
       const rrule = 'FREQ=MONTHLY;BYMONTHDAY=13,15';
       final may11 = DateTime.utc(2026, 5, 11);
-      expect(
-        scheduledDaysForWeek(rrule, may11, DateTime.utc(2026, 1, 1)),
-        {2, 4},
-      );
+      expect(scheduledDaysForWeek(rrule, may11, DateTime.utc(2026, 1, 1)), {
+        2,
+        4,
+      });
     });
 
     test('monthly multi-anchor still gates on weeks that miss '
@@ -385,14 +375,13 @@ void main() {
       // Apr 30 (Thu, pos 3) and May 1 (Fri, pos 4) both match.
       const rrule = 'FREQ=MONTHLY;BYMONTHDAY=1,30';
       final apr27 = DateTime.utc(2026, 4, 27);
-      expect(
-        scheduledDaysForWeek(rrule, apr27, DateTime.utc(2026, 1, 1)),
-        {3, 4},
-      );
+      expect(scheduledDaysForWeek(rrule, apr27, DateTime.utc(2026, 1, 1)), {
+        3,
+        4,
+      });
     });
 
-    test('yearly returns the weekday position only on the anchor week',
-        () {
+    test('yearly returns the weekday position only on the anchor week', () {
       // Anchor: Jan 1. Jan 1 2026 falls on Thursday.
       const rrule = 'FREQ=YEARLY;BYMONTH=1;BYMONTHDAY=1';
       final dec29 = DateTime.utc(2025, 12, 29); // Monday

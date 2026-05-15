@@ -22,10 +22,13 @@ abstract class Task with _$Task {
     String? migratedFromBoardId,
     String? migratedFromTaskId,
     @Default(false) bool isEvent,
+
     /// Stored as "HH:mm" (24-hour format), e.g. "14:30".
     String? scheduledTime,
+
     /// iCal RRULE string, e.g. "FREQ=WEEKLY;BYDAY=MO,WE,FR".
     String? recurrenceRule,
+
     /// Links this task to a RecurringSeries for virtual instance support.
     String? seriesId,
   }) = _Task;

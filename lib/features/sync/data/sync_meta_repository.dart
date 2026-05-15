@@ -22,16 +22,17 @@ class SyncMetaRepository {
   static const keyLastRemotePulledAt = 'last_remote_pulled_at';
 
   Future<String?> get(String key) async {
-    final query = _db.select(_db.syncMeta)
-      ..where((t) => t.key.equals(key));
+    final query = _db.select(_db.syncMeta)..where((t) => t.key.equals(key));
     final row = await query.getSingleOrNull();
     return row?.value;
   }
 
   Future<void> set(String key, String value) async {
-    await _db.into(_db.syncMeta).insertOnConflictUpdate(
-      SyncMetaCompanion.insert(key: key, value: value),
-    );
+    await _db
+        .into(_db.syncMeta)
+        .insertOnConflictUpdate(
+          SyncMetaCompanion.insert(key: key, value: value),
+        );
   }
 
   Future<String?> getDeviceId() => get(keyDeviceId);

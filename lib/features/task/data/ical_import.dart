@@ -39,24 +39,32 @@ String _htmlToPlainText(String html) {
 
   // Block elements → double newline.
   text = text.replaceAll(
-      RegExp(r'</(p|div|h[1-6]|blockquote)>', caseSensitive: false), '\n\n');
+    RegExp(r'</(p|div|h[1-6]|blockquote)>', caseSensitive: false),
+    '\n\n',
+  );
   text = text.replaceAll(
-      RegExp(r'<(p|div|h[1-6]|blockquote)\b[^>]*>', caseSensitive: false), '');
+    RegExp(r'<(p|div|h[1-6]|blockquote)\b[^>]*>', caseSensitive: false),
+    '',
+  );
 
   // Horizontal rules.
-  text = text.replaceAll(RegExp(r'<hr\s*/?>',caseSensitive: false), '\n---\n');
+  text = text.replaceAll(RegExp(r'<hr\s*/?>', caseSensitive: false), '\n---\n');
 
   // Line breaks.
-  text = text.replaceAll(RegExp(r'<br\s*/?>',caseSensitive: false), '\n');
+  text = text.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
 
   // List items → bullet points.
   text = text.replaceAll(
-      RegExp(r'<li\b[^>]*>', caseSensitive: false), '\n\u2022 ');
+    RegExp(r'<li\b[^>]*>', caseSensitive: false),
+    '\n\u2022 ',
+  );
   text = text.replaceAll(RegExp(r'</li>', caseSensitive: false), '');
 
   // List containers → newline.
   text = text.replaceAll(
-      RegExp(r'</?[ou]l\b[^>]*>', caseSensitive: false), '\n');
+    RegExp(r'</?[ou]l\b[^>]*>', caseSensitive: false),
+    '\n',
+  );
 
   // Strip all remaining tags.
   text = text.replaceAll(RegExp(r'<[^>]*>'), '');
@@ -117,11 +125,7 @@ String _htmlToPlainText(String html) {
 ///    DateTime in the host's current zone. Last resort; matches
 ///    RFC 5545's "floating local time" semantics for ICS files
 ///    that genuinely have no zone information at all.
-DateTime _resolveToUtc(
-  DateTime parsed,
-  String? tzId, {
-  String? calendarTzId,
-}) {
+DateTime _resolveToUtc(DateTime parsed, String? tzId, {String? calendarTzId}) {
   if (parsed.isUtc) return parsed;
   for (final candidate in [tzId, calendarTzId]) {
     if (candidate == null) continue;
@@ -129,9 +133,14 @@ DateTime _resolveToUtc(
       final loc = tz.getLocation(candidate);
       final tzDt = tz.TZDateTime(
         loc,
-        parsed.year, parsed.month, parsed.day,
-        parsed.hour, parsed.minute, parsed.second,
-        parsed.millisecond, parsed.microsecond,
+        parsed.year,
+        parsed.month,
+        parsed.day,
+        parsed.hour,
+        parsed.minute,
+        parsed.second,
+        parsed.millisecond,
+        parsed.microsecond,
       );
       return tzDt.toUtc();
     } catch (_) {
@@ -150,12 +159,9 @@ List<ParsedEvent> parseICalString(String icsContent) {
   // any DTSTART without its own TZID. Lots of Outlook / older
   // Google exports rely on this — they emit floating-local
   // wall-clocks here and put the source zone in X-WR-TIMEZONE.
-  final calendarTzId =
-      calendar is VCalendar ? calendar.timezoneId : null;
+  final calendarTzId = calendar is VCalendar ? calendar.timezoneId : null;
 
-  final components = calendar is VCalendar
-      ? calendar.children
-      : [calendar];
+  final components = calendar is VCalendar ? calendar.children : [calendar];
 
   for (final component in components) {
     if (component is! VEvent) continue;
@@ -180,11 +186,7 @@ List<ParsedEvent> parseICalString(String icsContent) {
       final tzId = (dtStartProp is DateTimeProperty)
           ? dtStartProp.timezoneId
           : null;
-      final utc = _resolveToUtc(
-        dtStart,
-        tzId,
-        calendarTzId: calendarTzId,
-      );
+      final utc = _resolveToUtc(dtStart, tzId, calendarTzId: calendarTzId);
       startDate = utc;
       final hour = utc.hour.toString().padLeft(2, '0');
       final minute = utc.minute.toString().padLeft(2, '0');
@@ -234,15 +236,17 @@ List<ParsedEvent> parseICalString(String icsContent) {
       }
     }
 
-    events.add(ParsedEvent(
-      title: summary,
-      description: description,
-      scheduledTime: scheduledTime,
-      recurrenceRule: rrule,
-      scheduledDays: days,
-      startDate: startDate,
-      priority: priority,
-    ));
+    events.add(
+      ParsedEvent(
+        title: summary,
+        description: description,
+        scheduledTime: scheduledTime,
+        recurrenceRule: rrule,
+        scheduledDays: days,
+        startDate: startDate,
+        priority: priority,
+      ),
+    );
   }
 
   return events;

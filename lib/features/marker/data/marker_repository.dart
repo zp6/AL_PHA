@@ -1,12 +1,14 @@
 import 'package:drift/drift.dart';
+import 'package:planyr/features/sync/data/tombstone_repository.dart';
 import 'package:planyr/shared/database.dart';
 import 'package:planyr/features/marker/domain/marker.dart';
 import 'package:planyr/features/marker/domain/marker_symbol.dart';
 
 class MarkerRepository {
   final PlanyrDatabase _db;
+  final TombstoneRepository? _tombstones;
 
-  MarkerRepository(this._db);
+  MarkerRepository(this._db, [this._tombstones]);
 
   Marker _rowToMarker(dynamic row) {
     return Marker(
@@ -36,9 +38,14 @@ class MarkerRepository {
   }
 
   Future<void> remove(String taskId, String columnId) async {
+    // Read first so we have the row id to tombstone.
+    final row = await get(taskId, columnId);
     await (_db.delete(_db.markers)
           ..where((m) => m.taskId.equals(taskId) & m.columnId.equals(columnId)))
         .go();
+    if (row != null) {
+      await _tombstones?.record('markers', row.id);
+    }
   }
 
   Future<Marker?> get(String taskId, String columnId) async {

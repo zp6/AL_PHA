@@ -6,10 +6,7 @@ import 'package:planyr/shared/providers.dart';
 part 'task_note_providers.g.dart';
 
 @riverpod
-Stream<List<TaskNote>> taskNoteList(
-  TaskNoteListRef ref,
-  String taskId,
-) {
+Stream<List<TaskNote>> taskNoteList(TaskNoteListRef ref, String taskId) {
   final repo = ref.watch(taskNoteRepositoryProvider);
   return repo.watchByTask(taskId);
 }

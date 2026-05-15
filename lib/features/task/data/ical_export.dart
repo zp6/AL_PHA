@@ -13,9 +13,7 @@ String exportTasksToICal(List<Task> tasks) {
 
     buf.writeln('BEGIN:VEVENT');
     buf.writeln('UID:${task.id}');
-    buf.writeln(
-      'DTSTAMP:${_formatDateTime(task.createdAt)}',
-    );
+    buf.writeln('DTSTAMP:${_formatDateTime(task.createdAt)}');
 
     // DTSTART — use scheduled time if available, otherwise all-day.
     final start = task.createdAt;
@@ -30,9 +28,7 @@ String exportTasksToICal(List<Task> tasks) {
       );
       buf.writeln('DTSTART:${_formatDateTime(dt)}');
       // Default 1-hour duration.
-      buf.writeln(
-        'DTEND:${_formatDateTime(dt.add(const Duration(hours: 1)))}',
-      );
+      buf.writeln('DTEND:${_formatDateTime(dt.add(const Duration(hours: 1)))}');
     } else {
       // All-day event.
       buf.writeln('DTSTART;VALUE=DATE:${_formatDate(start)}');
@@ -40,9 +36,7 @@ String exportTasksToICal(List<Task> tasks) {
 
     buf.writeln('SUMMARY:${_escapeText(task.title)}');
     if (task.description.isNotEmpty) {
-      buf.writeln(
-        'DESCRIPTION:${_escapeText(task.description)}',
-      );
+      buf.writeln('DESCRIPTION:${_escapeText(task.description)}');
     }
 
     if (task.recurrenceRule != null) {

@@ -73,10 +73,14 @@ void main() {
       // Pre-fix shape: local-default constructor.
       final prev = DateTime(start.year, start.month, start.day - 7);
       final back = DateTime(prev.year, prev.month, prev.day + 7);
-      expect(back == start, isFalse,
-          reason: 'pre-fix: round-trip returns to local DateTime, '
-              'which compares unequal to UTC startOfWeek even '
-              'when calendar fields match');
+      expect(
+        back == start,
+        isFalse,
+        reason:
+            'pre-fix: round-trip returns to local DateTime, '
+            'which compares unequal to UTC startOfWeek even '
+            'when calendar fields match',
+      );
     });
 
     test('DateTime.utc arithmetic round-trips back to startOfWeek '
@@ -85,10 +89,14 @@ void main() {
       // Fix shape: UTC constructor.
       final prev = DateTime.utc(start.year, start.month, start.day - 7);
       final back = DateTime.utc(prev.year, prev.month, prev.day + 7);
-      expect(back, start,
-          reason: 'with UTC arithmetic the chevron round-trip lands '
-              'on the same UTC midnight, so the isCurrentWeek '
-              'equality check disables the button as expected');
+      expect(
+        back,
+        start,
+        reason:
+            'with UTC arithmetic the chevron round-trip lands '
+            'on the same UTC midnight, so the isCurrentWeek '
+            'equality check disables the button as expected',
+      );
     });
   });
 }

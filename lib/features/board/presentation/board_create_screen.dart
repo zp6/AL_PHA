@@ -45,13 +45,11 @@ class _BoardCreateScreenState extends ConsumerState<BoardCreateScreen> {
     setState(() => _isCreating = true);
 
     try {
-      final firstDay =
-          ref.read(preferencesProvider).firstDayOfWeek;
+      final firstDay = ref.read(preferencesProvider).firstDayOfWeek;
       const uuid = Uuid();
       final now = DateTime.now().toUtc();
       final boardId = uuid.v4();
-      final weekStart =
-          startOfWeek(now, firstDay: firstDay);
+      final weekStart = startOfWeek(now, firstDay: firstDay);
 
       final board = Board(
         id: boardId,

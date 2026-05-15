@@ -15,12 +15,10 @@ class YearlyViewScreen extends ConsumerStatefulWidget {
   const YearlyViewScreen({super.key, required this.onDayTap});
 
   @override
-  ConsumerState<YearlyViewScreen> createState() =>
-      _YearlyViewScreenState();
+  ConsumerState<YearlyViewScreen> createState() => _YearlyViewScreenState();
 }
 
-class _YearlyViewScreenState
-    extends ConsumerState<YearlyViewScreen> {
+class _YearlyViewScreenState extends ConsumerState<YearlyViewScreen> {
   late DateTime _currentYear;
 
   @override
@@ -31,16 +29,14 @@ class _YearlyViewScreenState
 
   void _goToPrevious() =>
       setState(() => _currentYear = previousYear(_currentYear));
-  void _goToNext() =>
-      setState(() => _currentYear = nextYear(_currentYear));
+  void _goToNext() => setState(() => _currentYear = nextYear(_currentYear));
   void _goToCurrent() =>
       setState(() => _currentYear = firstOfYear(DateTime.now()));
 
   @override
   Widget build(BuildContext context) {
     final title = yearBoardName(_currentYear);
-    final isCurrent =
-        _currentYear == firstOfYear(DateTime.now());
+    final isCurrent = _currentYear == firstOfYear(DateTime.now());
 
     final rangeEnd = nextYear(_currentYear);
     final summariesAsync = ref.watch(
@@ -72,14 +68,14 @@ class _YearlyViewScreenState
         ],
       ),
       body: summariesAsync.when(
+        skipLoadingOnReload: true,
         data: (summaries) => _YearGrid(
           year: _currentYear,
           summaries: summaries,
           onDayTap: widget.onDayTap,
           firstDay: ref.watch(preferencesProvider).firstDayOfWeek,
         ),
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, st) => Center(child: Text('Error: $e')),
       ),
     );
@@ -104,8 +100,7 @@ class _YearGrid extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(8),
       child: GridView.builder(
-        gridDelegate:
-            const SliverGridDelegateWithFixedCrossAxisCount(
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 3,
           childAspectRatio: 0.85,
           crossAxisSpacing: 8,
@@ -113,8 +108,7 @@ class _YearGrid extends StatelessWidget {
         ),
         itemCount: 12,
         itemBuilder: (context, monthIndex) {
-          final monthStart =
-              DateTime(year.year, monthIndex + 1);
+          final monthStart = DateTime(year.year, monthIndex + 1);
           return _MiniMonth(
             monthStart: monthStart,
             summaries: summaries,
@@ -145,8 +139,7 @@ class _MiniMonth extends StatelessWidget {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
     final numDays = daysInMonth(monthStart);
-    final startOffset =
-        firstWeekdayOffset(monthStart, firstDay: firstDay);
+    final startOffset = firstWeekdayOffset(monthStart, firstDay: firstDay);
     final today = DateTime.now();
     final todayKey = DateTime(today.year, today.month, today.day);
     final monthName = DateFormat.MMM().format(monthStart);
@@ -166,8 +159,7 @@ class _MiniMonth extends StatelessWidget {
         Expanded(
           child: GridView.builder(
             physics: const NeverScrollableScrollPhysics(),
-            gridDelegate:
-                const SliverGridDelegateWithFixedCrossAxisCount(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
               mainAxisSpacing: 1,
               crossAxisSpacing: 1,
@@ -178,10 +170,8 @@ class _MiniMonth extends StatelessWidget {
                 return const SizedBox.shrink();
               }
               final day = index - startOffset + 1;
-              final date =
-                  DateTime(monthStart.year, monthStart.month, day);
-              final dateKey =
-                  DateTime(date.year, date.month, date.day);
+              final date = DateTime(monthStart.year, monthStart.month, day);
+              final dateKey = DateTime(date.year, date.month, date.day);
               final summary = summaries[dateKey];
               final isToday = dateKey == todayKey;
 
@@ -194,8 +184,7 @@ class _MiniMonth extends StatelessWidget {
                 isFuture: isFuture,
                 isPast: dateKey.isBefore(todayKey),
                 brightness: brightness,
-                onTap: () => onDayTap(
-                    startOfWeek(date, firstDay: firstDay)),
+                onTap: () => onDayTap(startOfWeek(date, firstDay: firstDay)),
               );
             },
           ),
@@ -231,9 +220,8 @@ class _MiniDayCell extends StatelessWidget {
     // Only show color coding for days with actionable data.
     // Days with only scheduled dots or only deferred (>) markers
     // are not yet "actionable" data — treat as no color.
-    final hasActionableData = s != null &&
-        !s.isEmpty &&
-        (s.completed > 0 || s.inProgress > 0);
+    final hasActionableData =
+        s != null && !s.isEmpty && (s.completed > 0 || s.inProgress > 0);
 
     Color bgColor;
     if (hasActionableData) {
@@ -253,10 +241,9 @@ class _MiniDayCell extends StatelessWidget {
 
     // Pick a legible text color against the background.
     final textColor = hasActionableData
-        ? (ThemeData.estimateBrightnessForColor(bgColor) ==
-                Brightness.dark
-            ? Colors.white70
-            : Colors.black54)
+        ? (ThemeData.estimateBrightnessForColor(bgColor) == Brightness.dark
+              ? Colors.white70
+              : Colors.black54)
         : theme.colorScheme.onSurface.withValues(alpha: 0.4);
 
     return GestureDetector(
@@ -266,10 +253,7 @@ class _MiniDayCell extends StatelessWidget {
           borderRadius: BorderRadius.circular(2),
           color: bgColor,
           border: isToday
-              ? Border.all(
-                  color: theme.colorScheme.primary,
-                  width: 1.5,
-                )
+              ? Border.all(color: theme.colorScheme.primary, width: 1.5)
               : null,
         ),
         alignment: Alignment.center,
@@ -278,8 +262,7 @@ class _MiniDayCell extends StatelessWidget {
           style: TextStyle(
             fontSize: 7,
             height: 1,
-            fontWeight:
-                isToday ? FontWeight.bold : FontWeight.normal,
+            fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
             color: textColor,
           ),
         ),

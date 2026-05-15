@@ -22,8 +22,7 @@ Stream<List<RecurringSeries>> activeSeries(ActiveSeriesRef ref) {
 }
 
 @riverpod
-SeriesActions seriesActions(SeriesActionsRef ref) =>
-    SeriesActions(ref);
+SeriesActions seriesActions(SeriesActionsRef ref) => SeriesActions(ref);
 
 class SeriesActions {
   final SeriesActionsRef _ref;
@@ -136,7 +135,8 @@ class SeriesActions {
     final boardRepo = _ref.read(boardRepositoryProvider);
     final Board? board = await boardRepo.getById(boardId);
     final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
-    final weekStart = board?.weekStart ??
+    final weekStart =
+        board?.weekStart ??
         startOfWeek(board?.createdAt ?? now, firstDay: firstDay);
     final days = scheduledDaysForWeek(
       series.recurrenceRule,
@@ -146,12 +146,9 @@ class SeriesActions {
     );
     if (days.isNotEmpty) {
       final columns = await columnRepo.getByBoard(boardId);
-      final sym = series.isEvent
-          ? MarkerSymbol.event
-          : MarkerSymbol.dot;
+      final sym = series.isEvent ? MarkerSymbol.event : MarkerSymbol.dot;
       for (final col in columns) {
-        if (col.type == ColumnType.date &&
-            days.contains(col.position)) {
+        if (col.type == ColumnType.date && days.contains(col.position)) {
           await markerRepo.set(
             Marker(
               id: _uuid.v4(),
@@ -167,8 +164,7 @@ class SeriesActions {
     }
 
     // Copy series tags to task tags.
-    final seriesTags =
-        await seriesTagRepo.getTagsForSeries(series.id);
+    final seriesTags = await seriesTagRepo.getTagsForSeries(series.id);
     if (seriesTags.isNotEmpty) {
       await taskTagRepo.setTagsForTask(
         taskId,
@@ -179,11 +175,7 @@ class SeriesActions {
     // Spawn subtasks from the series template (#80). Each new
     // instance gets a fresh copy with all items unchecked,
     // regardless of whether the previous instance was completed.
-    await _spawnSubtasksFromTemplate(
-      series: series,
-      taskId: taskId,
-      now: now,
-    );
+    await _spawnSubtasksFromTemplate(series: series, taskId: taskId, now: now);
 
     return task;
   }
@@ -196,8 +188,7 @@ class SeriesActions {
     required String taskId,
     required DateTime now,
   }) async {
-    if (series.subtasksTemplate.isEmpty ||
-        series.subtasksTemplate == '[]') {
+    if (series.subtasksTemplate.isEmpty || series.subtasksTemplate == '[]') {
       return;
     }
     final List<dynamic> raw;
@@ -214,22 +205,26 @@ class SeriesActions {
       final title = entry['title'] as String?;
       final position = entry['position'] as int?;
       if (title == null || position == null) continue;
-      await subtaskRepo.create(Subtask(
-        id: _uuid.v4(),
-        taskId: taskId,
-        title: title,
-        done: false,
-        position: position,
-        createdAt: now,
-        updatedAt: now,
-      ));
+      await subtaskRepo.create(
+        Subtask(
+          id: _uuid.v4(),
+          taskId: taskId,
+          title: title,
+          done: false,
+          position: position,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
     }
   }
 
   /// Updates the series definition. All future virtual instances
   /// automatically reflect the change.
-  Future<void> updateSeries(RecurringSeries updated,
-      {List<String>? tagIds}) async {
+  Future<void> updateSeries(
+    RecurringSeries updated, {
+    List<String>? tagIds,
+  }) async {
     final repo = _ref.read(seriesRepositoryProvider);
     await repo.update(updated);
     if (tagIds != null) {

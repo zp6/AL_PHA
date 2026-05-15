@@ -14,8 +14,7 @@ class SyncApiClient {
   /// (`https://api.planyr.day`) so the URL survives infra rotation.
   static const _apiUrl = String.fromEnvironment(
     'PLANYR_API_BASE',
-    defaultValue:
-        'https://fwd1m22p21.execute-api.us-west-2.amazonaws.com',
+    defaultValue: 'https://fwd1m22p21.execute-api.us-west-2.amazonaws.com',
   );
 
   final http.Client _http;
@@ -62,10 +61,7 @@ class SyncApiClient {
     final response = await _post(
       '/sync/pull',
       accessToken: accessToken,
-      body: {
-        'device_id': deviceId,
-        'since': since,
-      },
+      body: {'device_id': deviceId, 'since': since},
     );
 
     final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -104,13 +100,8 @@ class SyncApiClient {
   }
 
   /// Get sync status for the authenticated user.
-  Future<Map<String, dynamic>> status({
-    required String accessToken,
-  }) async {
-    final response = await _get(
-      '/sync/status',
-      accessToken: accessToken,
-    );
+  Future<Map<String, dynamic>> status({required String accessToken}) async {
+    final response = await _get('/sync/status', accessToken: accessToken);
 
     final json = jsonDecode(response.body) as Map<String, dynamic>;
 
@@ -132,7 +123,6 @@ class SyncApiClient {
   }) async {
     final uri = Uri.parse('$_apiUrl$path');
 
-
     return _http.post(
       uri,
       headers: {
@@ -143,19 +133,10 @@ class SyncApiClient {
     );
   }
 
-  Future<http.Response> _get(
-    String path, {
-    required String accessToken,
-  }) async {
+  Future<http.Response> _get(String path, {required String accessToken}) async {
     final uri = Uri.parse('$_apiUrl$path');
 
-
-    return _http.get(
-      uri,
-      headers: {
-        'Authorization': 'Bearer $accessToken',
-      },
-    );
+    return _http.get(uri, headers: {'Authorization': 'Bearer $accessToken'});
   }
 }
 

@@ -159,5 +159,4 @@ class TaskRepository {
       ..orderBy([(t) => OrderingTerm.asc(t.position)]);
     return query.watch().map((rows) => rows.map((r) => _rowToTask(r)).toList());
   }
-
 }

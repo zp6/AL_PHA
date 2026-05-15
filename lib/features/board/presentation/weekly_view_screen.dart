@@ -36,9 +36,9 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
   @override
   void initState() {
     super.initState();
-    final firstDay =
-        ref.read(preferencesProvider).firstDayOfWeek;
-    _currentWeekStart = widget.initialWeekStart ??
+    final firstDay = ref.read(preferencesProvider).firstDayOfWeek;
+    _currentWeekStart =
+        widget.initialWeekStart ??
         startOfWeek(DateTime.now(), firstDay: firstDay);
     _showLegendOnFirstLaunch();
   }
@@ -49,8 +49,7 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
     if (prev?.firstDayOfWeek == next.firstDayOfWeek) return;
     final midWeek = _currentWeekStart.add(const Duration(days: 3));
     setState(() {
-      _currentWeekStart =
-          startOfWeek(midWeek, firstDay: next.firstDayOfWeek);
+      _currentWeekStart = startOfWeek(midWeek, firstDay: next.firstDayOfWeek);
     });
   }
 
@@ -68,9 +67,7 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
 
     // Run auto-fill on the board being navigated away from
     // so any new dots on past days get migrated.
-    final oldBoardId = ref
-        .read(weeklyBoardProvider(oldWeekStart))
-        .valueOrNull;
+    final oldBoardId = ref.read(weeklyBoardProvider(oldWeekStart)).valueOrNull;
     if (oldBoardId != null) {
       await ref
           .read(markerActionsProvider)
@@ -98,8 +95,7 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
   }
 
   void _goToToday() {
-    final firstDay =
-        ref.read(preferencesProvider).firstDayOfWeek;
+    final firstDay = ref.read(preferencesProvider).firstDayOfWeek;
     _changeWeek(startOfWeek(DateTime.now(), firstDay: firstDay));
   }
 
@@ -107,9 +103,9 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
     final db = ref.read(planyrDatabaseProvider);
     final path = await exportDataAsJson(db);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Exported to $path')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Exported to $path')));
   }
 
   void _reportBug() {
@@ -132,11 +128,10 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(preferencesProvider, _onPrefsChanged);
-    final firstDay =
-        ref.watch(preferencesProvider).firstDayOfWeek;
+    final firstDay = ref.watch(preferencesProvider).firstDayOfWeek;
     final title = weekBoardName(_currentWeekStart);
-    final isCurrentWeek = _currentWeekStart ==
-        startOfWeek(DateTime.now(), firstDay: firstDay);
+    final isCurrentWeek =
+        _currentWeekStart == startOfWeek(DateTime.now(), firstDay: firstDay);
 
     return Scaffold(
       appBar: AppBar(
@@ -146,8 +141,7 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(title),
-              if (ref.watch(authProvider).user != null)
-                _SyncIndicator(),
+              if (ref.watch(authProvider).user != null) _SyncIndicator(),
             ],
           ),
         ),
@@ -219,7 +213,10 @@ class _WeeklyViewScreenState extends ConsumerState<WeeklyViewScreen> {
           ),
         ],
       ),
-      body: _WeekPage(key: ValueKey(_currentWeekStart), weekStart: _currentWeekStart),
+      body: _WeekPage(
+        key: ValueKey(_currentWeekStart),
+        weekStart: _currentWeekStart,
+      ),
     );
   }
 }

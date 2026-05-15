@@ -64,8 +64,7 @@ class Sync extends _$Sync {
     final auth = ref.read(authProvider);
     if (auth.user == null || auth.tokens == null) return;
 
-    final accessToken =
-        await ref.read(authProvider.notifier).getAccessToken();
+    final accessToken = await ref.read(authProvider.notifier).getAccessToken();
     if (accessToken == null) {
       state = (
         status: SyncState.error,
@@ -165,14 +164,14 @@ class Sync extends _$Sync {
       final proposedLocal = tPreScan.subtract(localCursorSafetyMargin);
       final newLocalCursor =
           (lastLocalPushed != null && lastLocalPushed.isAfter(proposedLocal))
-              ? lastLocalPushed
-              : proposedLocal;
+          ? lastLocalPushed
+          : proposedLocal;
       await meta.setLastLocalPushedAt(newLocalCursor);
 
       // Remote cursor: the server time the pull returned. This drives
       // the next pull's `since` parameter only.
-      final serverTime = DateTime.tryParse(pullResult.serverTime) ??
-          DateTime.now().toUtc();
+      final serverTime =
+          DateTime.tryParse(pullResult.serverTime) ?? DateTime.now().toUtc();
       await meta.setLastRemotePulledAt(serverTime);
 
       // Keep the legacy single cursor in sync for any code path or
@@ -214,11 +213,7 @@ class Sync extends _$Sync {
   /// Apply remote changes to the local DB. Delegated to
   /// [RemoteChangeApplier] so the LWW upsert logic is unit-testable
   /// without HTTP / Riverpod plumbing.
-  Future<void> _applyRemoteChanges(
-    List<Map<String, dynamic>> changes,
-  ) async {
-    await RemoteChangeApplier(
-      ref.read(planyrDatabaseProvider),
-    ).apply(changes);
+  Future<void> _applyRemoteChanges(List<Map<String, dynamic>> changes) async {
+    await RemoteChangeApplier(ref.read(planyrDatabaseProvider)).apply(changes);
   }
 }

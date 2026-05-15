@@ -35,22 +35,19 @@ void main() async {
   // before Sync.build runs and the listener would never register.
   // Placed after auth.init() so the listener doesn't fire on the
   // initial state hydration; the bootstrap sync below handles that.
-  container.listen<({AuthUser? user, AuthTokens? tokens})>(
-    authProvider,
-    (prev, next) {
-      final wasSignedOut = prev == null || prev.user == null;
-      final isSignedIn = next.user != null;
-      if (wasSignedOut && isSignedIn) {
-        container.read(syncProvider.notifier).syncNow();
-      }
-    },
-  );
+  container.listen<({AuthUser? user, AuthTokens? tokens})>(authProvider, (
+    prev,
+    next,
+  ) {
+    final wasSignedOut = prev == null || prev.user == null;
+    final isSignedIn = next.user != null;
+    if (wasSignedOut && isSignedIn) {
+      container.read(syncProvider.notifier).syncNow();
+    }
+  });
 
   runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const PlanyrApp(),
-    ),
+    UncontrolledProviderScope(container: container, child: const PlanyrApp()),
   );
 
   // Bootstrap sync after the UI has settled if we're already

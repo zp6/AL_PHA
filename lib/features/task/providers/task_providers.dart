@@ -41,10 +41,7 @@ class TaskActions {
     final repo = _ref.read(taskRepositoryProvider);
     final task = await repo.getById(id);
     if (task == null) throw StateError('Task $id not found');
-    final updated = task.copyWith(
-      state: TaskState.open,
-      completedAt: null,
-    );
+    final updated = task.copyWith(state: TaskState.open, completedAt: null);
     return repo.update(updated);
   }
 
@@ -64,5 +61,4 @@ class TaskActions {
     final repo = _ref.read(taskRepositoryProvider);
     await repo.delete(id);
   }
-
 }

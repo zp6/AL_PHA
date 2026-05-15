@@ -14,12 +14,10 @@ class MonthlyViewScreen extends ConsumerStatefulWidget {
   const MonthlyViewScreen({super.key, required this.onDayTap});
 
   @override
-  ConsumerState<MonthlyViewScreen> createState() =>
-      _MonthlyViewScreenState();
+  ConsumerState<MonthlyViewScreen> createState() => _MonthlyViewScreenState();
 }
 
-class _MonthlyViewScreenState
-    extends ConsumerState<MonthlyViewScreen> {
+class _MonthlyViewScreenState extends ConsumerState<MonthlyViewScreen> {
   late DateTime _currentMonth;
 
   @override
@@ -30,16 +28,14 @@ class _MonthlyViewScreenState
 
   void _goToPrevious() =>
       setState(() => _currentMonth = previousMonth(_currentMonth));
-  void _goToNext() =>
-      setState(() => _currentMonth = nextMonth(_currentMonth));
+  void _goToNext() => setState(() => _currentMonth = nextMonth(_currentMonth));
   void _goToCurrent() =>
       setState(() => _currentMonth = firstOfMonth(DateTime.now()));
 
   @override
   Widget build(BuildContext context) {
     final title = monthBoardName(_currentMonth);
-    final isCurrent =
-        _currentMonth == firstOfMonth(DateTime.now());
+    final isCurrent = _currentMonth == firstOfMonth(DateTime.now());
 
     final rangeEnd = nextMonth(_currentMonth);
     final summariesAsync = ref.watch(
@@ -71,14 +67,14 @@ class _MonthlyViewScreenState
         ],
       ),
       body: summariesAsync.when(
+        skipLoadingOnReload: true,
         data: (summaries) => _MonthGrid(
           month: _currentMonth,
           summaries: summaries,
           onDayTap: widget.onDayTap,
           firstDay: ref.watch(preferencesProvider).firstDayOfWeek,
         ),
-        loading: () =>
-            const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, st) => Center(child: Text('Error: $e')),
       ),
     );
@@ -112,8 +108,7 @@ class _MonthGrid extends StatelessWidget {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
     final numDays = daysInMonth(month);
-    final startOffset =
-        firstWeekdayOffset(month, firstDay: firstDay);
+    final startOffset = firstWeekdayOffset(month, firstDay: firstDay);
     final today = DateTime.now();
     final todayKey = DateTime(today.year, today.month, today.day);
 
@@ -133,8 +128,9 @@ class _MonthGrid extends StatelessWidget {
                         d,
                         style: theme.textTheme.labelSmall?.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.5),
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.5,
+                          ),
                         ),
                       ),
                     ),
@@ -149,8 +145,7 @@ class _MonthGrid extends StatelessWidget {
             aspectRatio: 7 / totalRows,
             child: GridView.builder(
               physics: const NeverScrollableScrollPhysics(),
-              gridDelegate:
-                  const SliverGridDelegateWithFixedCrossAxisCount(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 7,
               ),
               itemCount: startOffset + numDays,
@@ -160,8 +155,7 @@ class _MonthGrid extends StatelessWidget {
                 }
                 final day = index - startOffset + 1;
                 final date = DateTime(month.year, month.month, day);
-                final dateKey =
-                    DateTime(date.year, date.month, date.day);
+                final dateKey = DateTime(date.year, date.month, date.day);
                 final summary = summaries[dateKey];
                 final isToday = dateKey == todayKey;
                 final isPast = dateKey.isBefore(todayKey);
@@ -174,8 +168,7 @@ class _MonthGrid extends StatelessWidget {
                   isPast: isPast,
                   isFuture: isFuture,
                   brightness: brightness,
-                  onTap: () => onDayTap(
-                      startOfWeek(date, firstDay: firstDay)),
+                  onTap: () => onDayTap(startOfWeek(date, firstDay: firstDay)),
                 );
               },
             ),
@@ -215,7 +208,8 @@ class _DayCell extends StatelessWidget {
     // on it. Deferred (>) is excluded — those tasks are being carried
     // forward, not abandoned, so they don't count as activity for
     // this specific day.
-    final hasData = s != null &&
+    final hasData =
+        s != null &&
         !s.isEmpty &&
         (s.completed > 0 || s.inProgress > 0 || s.scheduled > 0);
 
@@ -255,11 +249,9 @@ class _DayCell extends StatelessWidget {
               Text(
                 '$day',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight:
-                      isToday ? FontWeight.bold : FontWeight.normal,
+                  fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
                   color: isFuture
-                      ? theme.colorScheme.onSurface
-                          .withValues(alpha: 0.4)
+                      ? theme.colorScheme.onSurface.withValues(alpha: 0.4)
                       : null,
                 ),
               ),
@@ -269,10 +261,10 @@ class _DayCell extends StatelessWidget {
                 height: 8,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: indicatorColor ??
+                  color:
+                      indicatorColor ??
                       (isPast
-                          ? theme.colorScheme.onSurface
-                              .withValues(alpha: 0.08)
+                          ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
                           : Colors.transparent),
                 ),
               ),
@@ -327,8 +319,7 @@ class _Legend extends StatelessWidget {
               Text(
                 item.$1,
                 style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurface
-                      .withValues(alpha: 0.6),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                 ),
               ),
             ],

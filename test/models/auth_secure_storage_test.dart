@@ -50,8 +50,7 @@ void main() {
   });
 
   group('AuthRepository — secure storage round-trip', () {
-    test('saveTokens / loadTokens round-trip via the injected store',
-        () async {
+    test('saveTokens / loadTokens round-trip via the injected store', () async {
       final store = _InMemoryTokenStore();
       final repo = AuthRepository(store: store);
 
@@ -66,27 +65,26 @@ void main() {
       // Stored value should be the JSON blob — proves we're not
       // serializing through some other format that would hide a
       // shape mismatch with the future SecureTokenStore.
-      expect(
-        store.values['auth_tokens'],
-        jsonEncode(sampleTokens.toJson()),
-      );
+      expect(store.values['auth_tokens'], jsonEncode(sampleTokens.toJson()));
     });
 
-    test('clear() removes both tokens and user from the secure store',
-        () async {
-      final store = _InMemoryTokenStore();
-      final repo = AuthRepository(store: store);
+    test(
+      'clear() removes both tokens and user from the secure store',
+      () async {
+        final store = _InMemoryTokenStore();
+        final repo = AuthRepository(store: store);
 
-      await repo.saveTokens(sampleTokens);
-      await repo.saveUser(sampleUser);
-      expect(store.values, isNotEmpty);
+        await repo.saveTokens(sampleTokens);
+        await repo.saveUser(sampleUser);
+        expect(store.values, isNotEmpty);
 
-      await repo.clear();
-      expect(await repo.loadTokens(), isNull);
-      expect(await repo.loadUser(), isNull);
-      expect(store.values.containsKey('auth_tokens'), isFalse);
-      expect(store.values.containsKey('auth_user'), isFalse);
-    });
+        await repo.clear();
+        expect(await repo.loadTokens(), isNull);
+        expect(await repo.loadUser(), isNull);
+        expect(store.values.containsKey('auth_tokens'), isFalse);
+        expect(store.values.containsKey('auth_user'), isFalse);
+      },
+    );
   });
 
   group('AuthRepository — one-shot migration from SharedPreferences', () {
@@ -104,21 +102,26 @@ void main() {
       final repo = AuthRepository(store: store);
 
       final loaded = await repo.loadTokens();
-      expect(loaded, isNotNull,
-          reason: 'existing user must NOT be forced through a '
-              're-login on the upgrade — tokens migrate silently');
+      expect(
+        loaded,
+        isNotNull,
+        reason:
+            'existing user must NOT be forced through a '
+            're-login on the upgrade — tokens migrate silently',
+      );
       expect(loaded!.refreshToken, 'r');
 
       // Secure store now has the tokens.
-      expect(
-        store.values['auth_tokens'],
-        jsonEncode(sampleTokens.toJson()),
-      );
+      expect(store.values['auth_tokens'], jsonEncode(sampleTokens.toJson()));
       // SharedPreferences no longer does.
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('auth_tokens'), isNull,
-          reason: 'legacy plaintext copy must be cleared — '
-              'leaving it around defeats the security improvement');
+      expect(
+        prefs.getString('auth_tokens'),
+        isNull,
+        reason:
+            'legacy plaintext copy must be cleared — '
+            'leaving it around defeats the security improvement',
+      );
       // Migration flag set so subsequent calls skip the migration.
       expect(prefs.getBool('auth_storage_migrated_to_secure_v1'), isTrue);
     });
@@ -142,13 +145,16 @@ void main() {
       // Critical: we returned the secure-store value, NOT the
       // stale prefs value. A re-migration would have overwritten
       // secure-store tokens with the stale ones.
-      expect(loaded!.refreshToken, 'r',
-          reason: 'flag must short-circuit the migration; stale '
-              'prefs values must not be re-promoted');
+      expect(
+        loaded!.refreshToken,
+        'r',
+        reason:
+            'flag must short-circuit the migration; stale '
+            'prefs values must not be re-promoted',
+      );
     });
 
-    test('clean install (no prefs, no secure tokens) is a no-op',
-        () async {
+    test('clean install (no prefs, no secure tokens) is a no-op', () async {
       // No prefs entries, no secure entries — just a fresh user
       // who never had the legacy storage. loadTokens returns null
       // and the migration flag flips to true (so we don't re-scan
@@ -160,14 +166,17 @@ void main() {
       expect(loaded, isNull);
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('auth_storage_migrated_to_secure_v1'), isTrue,
-          reason: 'flag should be set even on clean install — '
-              'otherwise every cold start re-runs the (empty) '
-              'migration scan');
+      expect(
+        prefs.getBool('auth_storage_migrated_to_secure_v1'),
+        isTrue,
+        reason:
+            'flag should be set even on clean install — '
+            'otherwise every cold start re-runs the (empty) '
+            'migration scan',
+      );
     });
 
-    test('migration runs from loadUser too, not just loadTokens',
-        () async {
+    test('migration runs from loadUser too, not just loadTokens', () async {
       // Edge case: a user who somehow opens the app to a screen
       // that calls loadUser first (not loadTokens). The migration
       // must fire regardless of which load path runs first.

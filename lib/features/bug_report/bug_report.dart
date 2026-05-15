@@ -55,9 +55,7 @@ String buildBugReportBody(BugReportContext ctx) {
   buffer.writeln('— METADATA (auto) —');
   buffer.writeln('App version: ${ctx.appVersion}');
   buffer.writeln('Platform: ${ctx.platformLabel}');
-  buffer.writeln(
-    'Signed-in: ${ctx.signedInEmail ?? "(not signed in)"}',
-  );
+  buffer.writeln('Signed-in: ${ctx.signedInEmail ?? "(not signed in)"}');
   buffer.writeln(
     'Last sync: '
     '${ctx.lastSyncTime?.toUtc().toIso8601String() ?? "(never)"}',
@@ -71,13 +69,9 @@ String buildBugReportBody(BugReportContext ctx) {
 /// sheet with the bug report pre-filled. Tester picks their
 /// preferred app (Gmail / Mail / Outlook / Slack / save to Drive)
 /// from the sheet.
-Future<void> sendBugReport(
-  UserFeedback feedback,
-  WidgetRef ref,
-) async {
+Future<void> sendBugReport(UserFeedback feedback, WidgetRef ref) async {
   final ctx = await _gatherContext(feedback.text, ref);
-  final subject =
-      '${SupportConfig.bugReportSubjectPrefix} — ${ctx.appVersion}';
+  final subject = '${SupportConfig.bugReportSubjectPrefix} — ${ctx.appVersion}';
   final body = buildBugReportBody(ctx);
 
   // Try flutter_email_sender first — when it works (a configured
@@ -95,13 +89,15 @@ Future<void> sendBugReport(
   final screenshotFile = await _saveScreenshot(feedback.screenshot);
   if (!Platform.isMacOS) {
     try {
-      await FlutterEmailSender.send(Email(
-        subject: subject,
-        recipients: [SupportConfig.supportEmail],
-        body: body,
-        attachmentPaths: [screenshotFile.path],
-        isHTML: false,
-      ));
+      await FlutterEmailSender.send(
+        Email(
+          subject: subject,
+          recipients: [SupportConfig.supportEmail],
+          body: body,
+          attachmentPaths: [screenshotFile.path],
+          isHTML: false,
+        ),
+      );
       return;
     } catch (_) {
       // Fall through to share_plus.
@@ -128,8 +124,7 @@ Future<BugReportContext> _gatherContext(
   final pkg = await PackageInfo.fromPlatform();
   final auth = ref.read(authProvider);
   final sync = ref.read(syncProvider);
-  final deviceId =
-      await ref.read(syncMetaRepositoryProvider).getDeviceId();
+  final deviceId = await ref.read(syncMetaRepositoryProvider).getDeviceId();
 
   return BugReportContext(
     userDescription: userDescription,
@@ -176,4 +171,3 @@ Future<String> _platformLabel() async {
   }
   return Platform.operatingSystem;
 }
-

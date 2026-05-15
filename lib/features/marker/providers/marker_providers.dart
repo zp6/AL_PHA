@@ -216,27 +216,22 @@ class MarkerActions {
     final boardRepo = _ref.read(boardRepositoryProvider);
     final columnRepo = _ref.read(columnRepositoryProvider);
     final markerRepo = _ref.read(markerRepositoryProvider);
-    final firstDay =
-        _ref.read(preferencesProvider).firstDayOfWeek;
+    final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
 
     final board = await boardRepo.getById(boardId);
     if (board == null) return;
-    final boardWeekStart = board.weekStart ??
-        startOfWeek(board.createdAt, firstDay: firstDay);
-    final currentWeekStart =
-        startOfWeek(DateTime.now(), firstDay: firstDay);
+    final boardWeekStart =
+        board.weekStart ?? startOfWeek(board.createdAt, firstDay: firstDay);
+    final currentWeekStart = startOfWeek(DateTime.now(), firstDay: firstDay);
 
     final columns = await columnRepo.getByBoard(boardId);
-    final dayColumns = columns
-        .where((c) => c.type == ColumnType.date)
-        .toList()
+    final dayColumns = columns.where((c) => c.type == ColumnType.date).toList()
       ..sort((a, b) => a.position.compareTo(b.position));
     if (dayColumns.isEmpty) return;
 
     String? targetColumnId;
     if (boardWeekStart == currentWeekStart) {
-      final todayOffset =
-          (DateTime.now().weekday - firstDay + 7) % 7;
+      final todayOffset = (DateTime.now().weekday - firstDay + 7) % 7;
       targetColumnId = dayColumns
           .where((c) => c.position == todayOffset)
           .firstOrNull
@@ -253,8 +248,7 @@ class MarkerActions {
       var bestPosition = -1;
       String? bestId;
       for (final col in dayColumns) {
-        if (taskMarkerColIds.contains(col.id) &&
-            col.position > bestPosition) {
+        if (taskMarkerColIds.contains(col.id) && col.position > bestPosition) {
           bestPosition = col.position;
           bestId = col.id;
         }
@@ -298,14 +292,12 @@ class MarkerActions {
       return;
     }
 
-    final firstDay =
-        _ref.read(preferencesProvider).firstDayOfWeek;
+    final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
     final board = await boardRepo.getById(boardId);
     if (board == null) return;
-    final boardWeekStart = board.weekStart ??
-        startOfWeek(board.createdAt, firstDay: firstDay);
-    final currentWeekStart =
-        startOfWeek(DateTime.now(), firstDay: firstDay);
+    final boardWeekStart =
+        board.weekStart ?? startOfWeek(board.createdAt, firstDay: firstDay);
+    final currentWeekStart = startOfWeek(DateTime.now(), firstDay: firstDay);
     if (boardWeekStart != currentWeekStart) {
       // Past or future week — leave markers alone; today doesn't
       // belong to this board.
@@ -316,8 +308,7 @@ class MarkerActions {
     final todayOffset = (now.weekday - firstDay + 7) % 7;
     final columns = await columnRepo.getByBoard(boardId);
     final todayCol = columns
-        .where((c) =>
-            c.type == ColumnType.date && c.position == todayOffset)
+        .where((c) => c.type == ColumnType.date && c.position == todayOffset)
         .firstOrNull;
     if (todayCol == null) return;
 
@@ -329,20 +320,24 @@ class MarkerActions {
       return;
     }
     if (existing == null) {
-      await markerRepo.set(Marker(
-        id: _uuid.v4(),
-        taskId: taskId,
-        columnId: todayCol.id,
-        boardId: boardId,
-        symbol: MarkerSymbol.slash,
-        updatedAt: DateTime.now().toUtc(),
-      ));
+      await markerRepo.set(
+        Marker(
+          id: _uuid.v4(),
+          taskId: taskId,
+          columnId: todayCol.id,
+          boardId: boardId,
+          symbol: MarkerSymbol.slash,
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
     } else if (existing.symbol != MarkerSymbol.slash) {
       // dot, event, migratedForward → upgrade to slash
-      await markerRepo.set(existing.copyWith(
-        symbol: MarkerSymbol.slash,
-        updatedAt: DateTime.now().toUtc(),
-      ));
+      await markerRepo.set(
+        existing.copyWith(
+          symbol: MarkerSymbol.slash,
+          updatedAt: DateTime.now().toUtc(),
+        ),
+      );
     }
   }
 
@@ -380,8 +375,7 @@ class MarkerActions {
       (c) => c.position < completedCol.position,
     )) {
       final marker = await markerRepo.get(taskId, col.id);
-      if (marker != null &&
-          marker.symbol == MarkerSymbol.migratedForward) {
+      if (marker != null && marker.symbol == MarkerSymbol.migratedForward) {
         await markerRepo.set(
           marker.copyWith(symbol: MarkerSymbol.doneEarly, updatedAt: now),
         );
@@ -421,9 +415,7 @@ class MarkerActions {
       final marker = await markerRepo.get(taskId, col.id);
       if (marker != null && marker.symbol == MarkerSymbol.doneEarly) {
         await markerRepo.set(
-          marker.copyWith(
-            symbol: MarkerSymbol.migratedForward, updatedAt: now,
-          ),
+          marker.copyWith(symbol: MarkerSymbol.migratedForward, updatedAt: now),
         );
       }
     }
@@ -434,10 +426,7 @@ class MarkerActions {
     final tagRepo = _ref.read(taskTagRepositoryProvider);
     final tags = await tagRepo.getTagsForTask(sourceTaskId);
     if (tags.isNotEmpty) {
-      await tagRepo.setTagsForTask(
-        destTaskId,
-        tags.map((t) => t.id).toList(),
-      );
+      await tagRepo.setTagsForTask(destTaskId, tags.map((t) => t.id).toList());
     }
   }
 
@@ -448,24 +437,23 @@ class MarkerActions {
   /// Done-state is preserved per the #80 spec: "checklist carries
   /// with the task; checked-state preserved (so you can see what
   /// you got done before you ran out of time)."
-  Future<void> _copySubtasks(
-    String sourceTaskId,
-    String destTaskId,
-  ) async {
+  Future<void> _copySubtasks(String sourceTaskId, String destTaskId) async {
     final repo = _ref.read(subtaskRepositoryProvider);
     final source = await repo.getByTask(sourceTaskId);
     if (source.isEmpty) return;
     final now = DateTime.now().toUtc();
     for (final s in source) {
-      await repo.create(Subtask(
-        id: _uuid.v4(),
-        taskId: destTaskId,
-        title: s.title,
-        done: s.done,
-        position: s.position,
-        createdAt: now,
-        updatedAt: now,
-      ));
+      await repo.create(
+        Subtask(
+          id: _uuid.v4(),
+          taskId: destTaskId,
+          title: s.title,
+          done: s.done,
+          position: s.position,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
     }
   }
 
@@ -483,8 +471,7 @@ class MarkerActions {
     final existing = await boardRepo.getByWeekStart(weekStart);
     if (existing != null) return existing.id;
 
-    final firstDay =
-        _ref.read(preferencesProvider).firstDayOfWeek;
+    final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
     final columnRepo = _ref.read(columnRepositoryProvider);
     final boardId = _uuid.v4();
     final now = DateTime.now().toUtc();
@@ -528,25 +515,22 @@ class MarkerActions {
 
     final task = await taskRepo.getById(taskId);
     if (task == null) return;
-    if (task.state == TaskState.wontDo ||
-        task.state == TaskState.cancelled) {
+    if (task.state == TaskState.wontDo || task.state == TaskState.cancelled) {
       return;
     }
 
-    final firstDay =
-        _ref.read(preferencesProvider).firstDayOfWeek;
+    final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
     final board = await boardRepo.getById(boardId);
     if (board == null) return;
-    final boardWeekStart = board.weekStart ??
-        startOfWeek(board.createdAt, firstDay: firstDay);
+    final boardWeekStart =
+        board.weekStart ?? startOfWeek(board.createdAt, firstDay: firstDay);
     final nextWeekStart = DateTime(
       boardWeekStart.year,
       boardWeekStart.month,
       boardWeekStart.day + 7,
     );
 
-    final targetBoardId =
-        await _getOrCreateWeeklyBoard(nextWeekStart);
+    final targetBoardId = await _getOrCreateWeeklyBoard(nextWeekStart);
 
     final targetTasks = await taskRepo.getByBoard(targetBoardId);
     // #70: dedup on migratedFromTaskId alone within the target
@@ -595,8 +579,7 @@ class MarkerActions {
     await _copyTags(task.id, newTaskId);
     await _copySubtasks(task.id, newTaskId);
 
-    final markerSymbol =
-        MarkerSymbol.defaultFor(isEvent: task.isEvent);
+    final markerSymbol = MarkerSymbol.defaultFor(isEvent: task.isEvent);
 
     // #71: migrated tasks always land on the first day of the new
     // week (pos 0), regardless of which day(s) the source had
@@ -634,30 +617,26 @@ class MarkerActions {
     required String boardId,
     required String taskId,
   }) async {
-    final firstDay =
-        _ref.read(preferencesProvider).firstDayOfWeek;
+    final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
     final taskRepo = _ref.read(taskRepositoryProvider);
     final boardRepo = _ref.read(boardRepositoryProvider);
 
     final board = await boardRepo.getById(boardId);
     if (board == null) return;
-    final boardWeekStart = board.weekStart ??
-        startOfWeek(board.createdAt, firstDay: firstDay);
+    final boardWeekStart =
+        board.weekStart ?? startOfWeek(board.createdAt, firstDay: firstDay);
     final nextWeekStart = DateTime(
       boardWeekStart.year,
       boardWeekStart.month,
       boardWeekStart.day + 7,
     );
 
-    final targetBoard =
-        await boardRepo.getByWeekStart(nextWeekStart);
+    final targetBoard = await boardRepo.getByWeekStart(nextWeekStart);
     if (targetBoard == null) return;
 
     final targetTasks = await taskRepo.getByBoard(targetBoard.id);
     final migrated = targetTasks.where(
-      (t) =>
-          t.migratedFromBoardId == boardId &&
-          t.migratedFromTaskId == taskId,
+      (t) => t.migratedFromBoardId == boardId && t.migratedFromTaskId == taskId,
     );
 
     for (final t in migrated) {
@@ -684,13 +663,12 @@ class MarkerActions {
   /// every existing `x` marker on the board, which now also
   /// backfills past `>` to `<`. Idempotent — safe to call on every
   /// board open.
-  Future<void> backfillCompletedMigrations({
-    required String boardId,
-  }) async {
+  Future<void> backfillCompletedMigrations({required String boardId}) async {
     final markerRepo = _ref.read(markerRepositoryProvider);
     final markers = await markerRepo.getByBoard(boardId);
-    final completedMarkers =
-        markers.where((m) => m.symbol == MarkerSymbol.x).toList();
+    final completedMarkers = markers
+        .where((m) => m.symbol == MarkerSymbol.x)
+        .toList();
     for (final m in completedMarkers) {
       await _autoFillDoneEarly(
         boardId: boardId,
@@ -710,8 +688,7 @@ class MarkerActions {
     final markerRepo = _ref.read(markerRepositoryProvider);
     final taskRepo = _ref.read(taskRepositoryProvider);
 
-    final firstDay =
-        _ref.read(preferencesProvider).firstDayOfWeek;
+    final firstDay = _ref.read(preferencesProvider).firstDayOfWeek;
     final board = await boardRepo.getById(boardId);
     if (board == null) return;
 
@@ -722,10 +699,9 @@ class MarkerActions {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
 
-    final boardWeekStart = board.weekStart ??
-        startOfWeek(board.createdAt, firstDay: firstDay);
-    final currentWeekStart =
-        startOfWeek(today, firstDay: firstDay);
+    final boardWeekStart =
+        board.weekStart ?? startOfWeek(board.createdAt, firstDay: firstDay);
+    final currentWeekStart = startOfWeek(today, firstDay: firstDay);
 
     final todayOffset = (now.weekday - firstDay + 7) % 7;
 
@@ -733,8 +709,7 @@ class MarkerActions {
     if (boardWeekStart.isBefore(currentWeekStart)) {
       pastDayColumns = dayColumns;
     } else if (boardWeekStart == currentWeekStart) {
-      pastDayColumns =
-          dayColumns.where((c) => c.position < todayOffset);
+      pastDayColumns = dayColumns.where((c) => c.position < todayOffset);
     } else {
       return;
     }
@@ -751,9 +726,10 @@ class MarkerActions {
     // stray dot to > and migrate a row the user already finished
     // (#72).
     final completedTaskIds = allMarkers
-        .where((m) =>
-            m.symbol == MarkerSymbol.x ||
-            m.symbol == MarkerSymbol.doneEarly)
+        .where(
+          (m) =>
+              m.symbol == MarkerSymbol.x || m.symbol == MarkerSymbol.doneEarly,
+        )
         .map((m) => m.taskId)
         .toSet();
     final migratedTaskIds = <String>{};
@@ -780,9 +756,7 @@ class MarkerActions {
       // parent task lookup returns null or has surprising fields
       // (#42).
       final dotsInCol = allMarkers.where(
-        (m) =>
-            m.columnId == col.id &&
-            m.symbol == MarkerSymbol.dot,
+        (m) => m.columnId == col.id && m.symbol == MarkerSymbol.dot,
       );
       for (final marker in dotsInCol) {
         // #72 guard: don't touch dots on rows that already have an
@@ -791,9 +765,7 @@ class MarkerActions {
         // so the migration-column write and next-week task-create
         // paths below never fire for it either.
         if (completedTaskIds.contains(marker.taskId)) continue;
-        final task = allTasks
-            .where((t) => t.id == marker.taskId)
-            .firstOrNull;
+        final task = allTasks.where((t) => t.id == marker.taskId).firstOrNull;
         // Defensive: an orphan marker (task missing from this
         // board, possibly migrated elsewhere) — skip rather than
         // converting to >. Migrating something we can't identify
@@ -810,30 +782,21 @@ class MarkerActions {
         if (task.isEvent) continue;
 
         await markerRepo.set(
-          marker.copyWith(
-            symbol: MarkerSymbol.migratedForward,
-            updatedAt: now,
-          ),
+          marker.copyWith(symbol: MarkerSymbol.migratedForward, updatedAt: now),
         );
         migratedTaskIds.add(marker.taskId);
-        taskDotPositions
-            .putIfAbsent(marker.taskId, () => {})
-            .add(col.position);
+        taskDotPositions.putIfAbsent(marker.taskId, () => {}).add(col.position);
       }
 
       // #88: separately collect tasks with a / on this past column.
       // Same task-eligibility checks (orphan / recurring / event /
       // completed) but no marker rewrite — the / is preserved.
       final slashesInCol = allMarkers.where(
-        (m) =>
-            m.columnId == col.id &&
-            m.symbol == MarkerSymbol.slash,
+        (m) => m.columnId == col.id && m.symbol == MarkerSymbol.slash,
       );
       for (final marker in slashesInCol) {
         if (completedTaskIds.contains(marker.taskId)) continue;
-        final task = allTasks
-            .where((t) => t.id == marker.taskId)
-            .firstOrNull;
+        final task = allTasks.where((t) => t.id == marker.taskId).firstOrNull;
         if (task == null) continue;
         if (task.isRecurring) continue;
         if (task.isEvent) continue;
@@ -845,18 +808,13 @@ class MarkerActions {
 
     // Tasks needing carry-forward attention: those whose past dots
     // got rewritten to > AND those with a past / (still in progress).
-    final candidateTaskIds = {
-      ...migratedTaskIds,
-      ...pastSlashTaskIds,
-    };
+    final candidateTaskIds = {...migratedTaskIds, ...pastSlashTaskIds};
 
     if (candidateTaskIds.isEmpty) return;
 
     final updatedMarkers = await markerRepo.getByBoard(boardId);
 
-    final futureDayColumns = dayColumns.where(
-      (c) => c.position >= todayOffset,
-    );
+    final futureDayColumns = dayColumns.where((c) => c.position >= todayOffset);
 
     final tasksToMigrate = <String>{};
     for (final taskId in candidateTaskIds) {
@@ -865,8 +823,7 @@ class MarkerActions {
           (m) =>
               m.taskId == taskId &&
               m.columnId == col.id &&
-              (m.symbol == MarkerSymbol.dot ||
-                  m.symbol == MarkerSymbol.event),
+              (m.symbol == MarkerSymbol.dot || m.symbol == MarkerSymbol.event),
         );
       });
       if (!hasFutureDot) {
@@ -888,8 +845,7 @@ class MarkerActions {
       for (final taskId in tasksToMigrate) {
         final existing = await markerRepo.get(taskId, todayCol.id);
         if (existing != null) continue;
-        final task =
-            allTasks.where((t) => t.id == taskId).firstOrNull;
+        final task = allTasks.where((t) => t.id == taskId).firstOrNull;
         if (task == null) continue;
         await markerRepo.set(
           Marker(
@@ -931,8 +887,7 @@ class MarkerActions {
 
     final targetWeekStart = currentWeekStart;
 
-    final targetBoardId =
-        await _getOrCreateWeeklyBoard(targetWeekStart);
+    final targetBoardId = await _getOrCreateWeeklyBoard(targetWeekStart);
 
     final targetTasks = await taskRepo.getByBoard(targetBoardId);
     // #70: dedup on migratedFromTaskId alone, scoped to the target
@@ -952,8 +907,7 @@ class MarkerActions {
       final task = await taskRepo.getById(taskId);
       if (task == null) continue;
       if (task.isRecurring) continue;
-      if (task.state != TaskState.open &&
-          task.state != TaskState.inProgress) {
+      if (task.state != TaskState.open && task.state != TaskState.inProgress) {
         continue;
       }
 
@@ -981,8 +935,7 @@ class MarkerActions {
       nextPosition++;
       didMigrate = true;
 
-      final markerSymbol =
-          MarkerSymbol.defaultFor(isEvent: task.isEvent);
+      final markerSymbol = MarkerSymbol.defaultFor(isEvent: task.isEvent);
       // #71: drop one dot at pos 0 (Mon) regardless of source
       // position. Same rationale as _migrateTaskToNextWeek above —
       // see that comment for why the source position is unreliable.
@@ -1015,5 +968,4 @@ class MarkerActions {
       _ref.invalidate(markersByBoardProvider(targetBoardId));
     }
   }
-
 }

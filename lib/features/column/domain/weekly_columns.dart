@@ -11,8 +11,7 @@ const _sundayLabels = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 List<({String label, int position, ColumnType type})> weeklyColumnDefs({
   int firstDay = DateTime.monday,
 }) {
-  final labels =
-      firstDay == DateTime.sunday ? _sundayLabels : _mondayLabels;
+  final labels = firstDay == DateTime.sunday ? _sundayLabels : _mondayLabels;
   return [
     for (var i = 0; i < 7; i++)
       (label: labels[i], position: i, type: ColumnType.date),

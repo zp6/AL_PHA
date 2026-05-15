@@ -27,7 +27,7 @@ final syncApiClientProvider = Provider<SyncApiClient>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef SyncApiClientRef = ProviderRef<SyncApiClient>;
-String _$syncHash() => r'3d68f99f26b1a3ad364d8154c42c86247cc0b157';
+String _$syncHash() => r'fab4b83d37514eb44c386f48b68b366f18c87cf8';
 
 /// See also [Sync].
 @ProviderFor(Sync)

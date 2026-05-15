@@ -11,10 +11,7 @@ Stream<List<Tag>> tagList(TagListRef ref) {
 }
 
 @riverpod
-Stream<Map<String, List<Tag>>> tagsByBoard(
-  TagsByBoardRef ref,
-  String boardId,
-) {
+Stream<Map<String, List<Tag>>> tagsByBoard(TagsByBoardRef ref, String boardId) {
   return ref.watch(taskTagRepositoryProvider).watchTagsByBoard(boardId);
 }
 
@@ -29,10 +26,7 @@ class TagActions {
 
   TagActions(this._ref);
 
-  Future<Tag> create({
-    required String name,
-    required int color,
-  }) async {
+  Future<Tag> create({required String name, required int color}) async {
     final repo = _ref.read(tagRepositoryProvider);
     final all = await repo.getAll();
     if (all.length >= maxTags) {
@@ -56,15 +50,10 @@ class TagActions {
     await _ref.read(tagRepositoryProvider).delete(id);
   }
 
-  Future<void> setTagsForTask(
-    String taskId,
-    List<String> tagIds,
-  ) async {
+  Future<void> setTagsForTask(String taskId, List<String> tagIds) async {
     if (tagIds.length > maxTagsPerTask) {
       tagIds = tagIds.sublist(0, maxTagsPerTask);
     }
-    await _ref
-        .read(taskTagRepositoryProvider)
-        .setTagsForTask(taskId, tagIds);
+    await _ref.read(taskTagRepositoryProvider).setTagsForTask(taskId, tagIds);
   }
 }

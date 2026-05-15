@@ -65,15 +65,17 @@ void main() {
       return ProviderScope(
         overrides: [
           planyrDatabaseProvider.overrideWithValue(db),
-          taskNoteRepositoryProvider
-              .overrideWithValue(_FakeTaskNoteRepository()),
+          taskNoteRepositoryProvider.overrideWithValue(
+            _FakeTaskNoteRepository(),
+          ),
           // SubtaskSection (embedded in the sheet) watches this
           // provider. With the real provider backed by Drift, the
           // stream's close-timer fires during widget dispose and the
           // test framework flags it as a leak. Override with a
           // controllable Stream.value so dispose is clean.
-          subtasksByTaskProvider(task.id)
-              .overrideWith((_) => Stream.value(const <Subtask>[])),
+          subtasksByTaskProvider(
+            task.id,
+          ).overrideWith((_) => Stream.value(const <Subtask>[])),
         ],
         child: MaterialApp(
           home: Scaffold(
@@ -190,31 +192,26 @@ void main() {
       expect(find.text('No deadline'), findsOneWidget);
     });
 
-    testWidgets(
-      'non-recurring task carried forward via > does not trigger '
-      'the series prompt on delete',
-      (tester) async {
-        // Regression: a one-off task migrated forward via the `>`
-        // column has migratedFromTaskId set, but it is NOT part of
-        // a recurring series. Tapping Delete should go straight to
-        // the standard confirmation, not the "Delete Series"
-        // prompt.
-        task = makeTask(
-          title: 'Test task',
-          migratedFromTaskId: 'prev-week-task-id',
-          migratedFromBoardId: 'prev-week-board-id',
-        );
-        await tester.pumpWidget(
-          buildSubject(tester, onDeleteAll: () {}),
-        );
-        await tester.pumpAndSettle();
+    testWidgets('non-recurring task carried forward via > does not trigger '
+        'the series prompt on delete', (tester) async {
+      // Regression: a one-off task migrated forward via the `>`
+      // column has migratedFromTaskId set, but it is NOT part of
+      // a recurring series. Tapping Delete should go straight to
+      // the standard confirmation, not the "Delete Series"
+      // prompt.
+      task = makeTask(
+        title: 'Test task',
+        migratedFromTaskId: 'prev-week-task-id',
+        migratedFromBoardId: 'prev-week-board-id',
+      );
+      await tester.pumpWidget(buildSubject(tester, onDeleteAll: () {}));
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Delete'));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
 
-        expect(find.text('Delete Series'), findsNothing);
-        expect(find.text('Delete Task'), findsOneWidget);
-      },
-    );
+      expect(find.text('Delete Series'), findsNothing);
+      expect(find.text('Delete Task'), findsOneWidget);
+    });
   });
 }

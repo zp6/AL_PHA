@@ -63,10 +63,10 @@ class MarkerCell extends ConsumerWidget {
     final isMigration = columnType != ColumnType.date;
     final color = symbol != null
         ? (isMigration
-            ? (brightness == Brightness.dark
-                ? const Color(0xFFA09A94)
-                : const Color(0xFF6B6560))
-            : PlanyrTheme.markerColor(symbol, brightness))
+              ? (brightness == Brightness.dark
+                    ? const Color(0xFFA09A94)
+                    : const Color(0xFF6B6560))
+              : PlanyrTheme.markerColor(symbol, brightness))
         : null;
 
     // Derived completion glyph (#58). When the migration column
@@ -78,9 +78,8 @@ class MarkerCell extends ConsumerWidget {
     // they set themselves) win over this derivation. Recurring's
     // autorenew icon and one-time events' calendar icon are
     // overridden by the checkmark when the row is fully resolved.
-    final showDerivedCheckmark = isMigration &&
-        symbol == null &&
-        _allScheduledDaysResolved(ref);
+    final showDerivedCheckmark =
+        isMigration && symbol == null && _allScheduledDaysResolved(ref);
 
     Widget child;
     if (showDerivedCheckmark) {
@@ -98,7 +97,8 @@ class MarkerCell extends ConsumerWidget {
         ),
       );
     } else if (isMigration && isEvent) {
-      final iconColor = color ??
+      final iconColor =
+          color ??
           (brightness == Brightness.dark
               ? const Color(0xFFA09A94)
               : const Color(0xFF6B6560));
@@ -108,15 +108,12 @@ class MarkerCell extends ConsumerWidget {
         color: iconColor,
       );
     } else if (isMigration && !isEvent && isRecurring) {
-      final iconColor = color ??
+      final iconColor =
+          color ??
           (brightness == Brightness.dark
               ? const Color(0xFFA09A94)
               : const Color(0xFF6B6560));
-      child = Icon(
-        Icons.autorenew,
-        size: 18,
-        color: iconColor,
-      );
+      child = Icon(Icons.autorenew, size: 18, color: iconColor);
     } else {
       child = buildMarkerWidget(symbol, color);
     }
@@ -225,11 +222,9 @@ class MarkerCell extends ConsumerWidget {
       return;
     } else if (isMigration) {
       // Migration column: simple toggle > ↔ empty.
-      ref.read(markerActionsProvider).cycleMarker(
-        boardId: boardId,
-        taskId: taskId,
-        columnId: columnId,
-      );
+      ref
+          .read(markerActionsProvider)
+          .cycleMarker(boardId: boardId, taskId: taskId, columnId: columnId);
     } else if (isEvent && onEventTap != null) {
       // Event on a day column — always open the edit sheet.
       // (Events represent appointments, not check-offs.)
@@ -251,12 +246,14 @@ class MarkerCell extends ConsumerWidget {
       } else {
         sym = MarkerSymbol.dot;
       }
-      ref.read(markerActionsProvider).setMarker(
-        boardId: boardId,
-        taskId: taskId,
-        columnId: columnId,
-        symbol: sym,
-      );
+      ref
+          .read(markerActionsProvider)
+          .setMarker(
+            boardId: boardId,
+            taskId: taskId,
+            columnId: columnId,
+            symbol: sym,
+          );
     } else {
       // Has a symbol — show radial menu.
       _showRadialMenu(context, ref, marker);
@@ -291,20 +288,24 @@ class MarkerCell extends ConsumerWidget {
       ),
     ).then((choice) {
       if (choice == 'slash') {
-        ref.read(markerActionsProvider).setMarker(
-          boardId: boardId,
-          taskId: taskId,
-          columnId: columnId,
-          symbol: MarkerSymbol.slash,
-        );
+        ref
+            .read(markerActionsProvider)
+            .setMarker(
+              boardId: boardId,
+              taskId: taskId,
+              columnId: columnId,
+              symbol: MarkerSymbol.slash,
+            );
       } else if (choice == 'done') {
         // Set done marker and remove FREQ from recurrence rule.
-        ref.read(markerActionsProvider).setMarker(
-          boardId: boardId,
-          taskId: taskId,
-          columnId: columnId,
-          symbol: MarkerSymbol.x,
-        );
+        ref
+            .read(markerActionsProvider)
+            .setMarker(
+              boardId: boardId,
+              taskId: taskId,
+              columnId: columnId,
+              symbol: MarkerSymbol.x,
+            );
         // Remove recurrence so it stops propagating.
         _endRecurringSeries(ref);
       }
@@ -343,12 +344,14 @@ class MarkerCell extends ConsumerWidget {
         // unchanged, so other weeks are unaffected. Naturally
         // durable until something re-runs _syncRecurrenceMarkers
         // (only the editor's save flow does).
-        ref.read(markerActionsProvider).setMarker(
-          boardId: boardId,
-          taskId: taskId,
-          columnId: columnId,
-          symbol: null,
-        );
+        ref
+            .read(markerActionsProvider)
+            .setMarker(
+              boardId: boardId,
+              taskId: taskId,
+              columnId: columnId,
+              symbol: null,
+            );
       } else if (choice == 'series') {
         // Hand off to the editor — same path as tapping the task
         // title. The rrule is the source of truth for series-level
@@ -411,12 +414,14 @@ class MarkerCell extends ConsumerWidget {
             _promptRecurringClear(context, ref);
             return;
           }
-          ref.read(markerActionsProvider).setMarker(
-            boardId: boardId,
-            taskId: taskId,
-            columnId: columnId,
-            symbol: symbol,
-          );
+          ref
+              .read(markerActionsProvider)
+              .setMarker(
+                boardId: boardId,
+                taskId: taskId,
+                columnId: columnId,
+                symbol: symbol,
+              );
         },
       ),
     );
@@ -509,14 +514,16 @@ class _RadialMenuOverlay extends StatelessWidget {
     final items = <_RadialItem>[];
 
     if (isMigrationColumn) {
-      items.add(_RadialItem(
-        symbol: MarkerSymbol.migratedForward,
-        label: '>',
-        color: PlanyrTheme.markerColor(
-          MarkerSymbol.migratedForward,
-          brightness,
+      items.add(
+        _RadialItem(
+          symbol: MarkerSymbol.migratedForward,
+          label: '>',
+          color: PlanyrTheme.markerColor(
+            MarkerSymbol.migratedForward,
+            brightness,
+          ),
         ),
-      ));
+      );
     } else {
       // Only show the manual cycle symbols (dot, slash, x).
       // Event (○), doneEarly (<), and migratedForward (>) are
@@ -529,20 +536,20 @@ class _RadialMenuOverlay extends StatelessWidget {
         MarkerSymbol.x,
       ];
       for (final sym in manualSymbols) {
-        items.add(_RadialItem(
-          symbol: sym,
-          label: sym.displayChar,
-          color: PlanyrTheme.markerColor(sym, brightness),
-        ));
+        items.add(
+          _RadialItem(
+            symbol: sym,
+            label: sym.displayChar,
+            color: PlanyrTheme.markerColor(sym, brightness),
+          ),
+        );
       }
     }
 
     // Add clear option.
-    items.add(_RadialItem(
-      symbol: null,
-      label: '∅',
-      color: theme.colorScheme.error,
-    ));
+    items.add(
+      _RadialItem(symbol: null, label: '∅', color: theme.colorScheme.error),
+    );
 
     final itemCount = items.length;
 
@@ -613,13 +620,7 @@ class _RadialMenuOverlay extends StatelessWidget {
       child: Stack(
         children: [
           for (var i = 0; i < itemCount; i++)
-            _buildItem(
-              context,
-              items[i],
-              angles[i],
-              brightness,
-              center,
-            ),
+            _buildItem(context, items[i], angles[i], brightness, center),
         ],
       ),
     );
@@ -645,10 +646,7 @@ class _RadialMenuOverlay extends StatelessWidget {
         return Positioned(
           left: menuCenter.dx + dx - _itemSize / 2,
           top: menuCenter.dy + dy - _itemSize / 2,
-          child: Opacity(
-            opacity: animation.value,
-            child: child,
-          ),
+          child: Opacity(opacity: animation.value, child: child),
         );
       },
       child: GestureDetector(
@@ -661,8 +659,8 @@ class _RadialMenuOverlay extends StatelessWidget {
             color: isSelected
                 ? theme.colorScheme.primaryContainer
                 : (brightness == Brightness.dark
-                    ? PlanyrTheme.paperDarkVariant
-                    : PlanyrTheme.paperLightVariant),
+                      ? PlanyrTheme.paperDarkVariant
+                      : PlanyrTheme.paperLightVariant),
             border: Border.all(
               color: isSelected
                   ? theme.colorScheme.primary
@@ -679,10 +677,7 @@ class _RadialMenuOverlay extends StatelessWidget {
           ),
           child: Center(
             child: item.symbol != null
-                ? MarkerCell.buildMarkerWidget(
-                    item.symbol,
-                    item.color,
-                  )
+                ? MarkerCell.buildMarkerWidget(item.symbol, item.color)
                 : Text(
                     item.label,
                     style: TextStyle(

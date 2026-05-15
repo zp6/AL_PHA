@@ -32,38 +32,45 @@ void main() {
     db.close();
   });
 
-  test('updating a tag bumps updated_at so push picks up the edit',
-      () async {
+  test('updating a tag bumps updated_at so push picks up the edit', () async {
     final tagRepo = container.read(tagRepositoryProvider);
     final id = uuid.v4();
     final created = DateTime.utc(2026, 4, 1);
-    await tagRepo.create(Tag(
-      id: id,
-      name: 'Home',
-      color: 0xFFFF0000, // red
-      position: 0,
-      createdAt: created,
-    ));
+    await tagRepo.create(
+      Tag(
+        id: id,
+        name: 'Home',
+        color: 0xFFFF0000, // red
+        position: 0,
+        createdAt: created,
+      ),
+    );
     // Force updated_at into the past so we can see it move.
     final stale = DateTime.utc(2026, 4, 1);
-    await (db.update(db.tags)..where((t) => t.id.equals(id)))
-        .write(TagsCompanion(updatedAt: Value(stale)));
+    await (db.update(db.tags)..where((t) => t.id.equals(id))).write(
+      TagsCompanion(updatedAt: Value(stale)),
+    );
 
     // User changes the color to yellow.
-    await tagRepo.update(Tag(
-      id: id,
-      name: 'Home',
-      color: 0xFFFFFF00, // yellow
-      position: 0,
-      createdAt: created,
-    ));
+    await tagRepo.update(
+      Tag(
+        id: id,
+        name: 'Home',
+        color: 0xFFFFFF00, // yellow
+        position: 0,
+        createdAt: created,
+      ),
+    );
 
-    final row = await (db.select(db.tags)
-          ..where((t) => t.id.equals(id)))
-        .getSingle();
+    final row = await (db.select(
+      db.tags,
+    )..where((t) => t.id.equals(id))).getSingle();
     expect(row.updatedAt, isNotNull);
-    expect(row.updatedAt!.isAfter(stale), isTrue,
-        reason: 'updated_at must advance on tag edits');
+    expect(
+      row.updatedAt!.isAfter(stale),
+      isTrue,
+      reason: 'updated_at must advance on tag edits',
+    );
   });
 
   test('ChangeTracker pushes a tag color change after the cursor '
@@ -76,27 +83,30 @@ void main() {
     // Tag created BEFORE the cursor — the change tracker should
     // not pick it up by virtue of created_at.
     final id = uuid.v4();
-    await tagRepo.create(Tag(
-      id: id,
-      name: 'Home',
-      color: 0xFFFF0000,
-      position: 0,
-      createdAt: t0.subtract(const Duration(days: 14)),
-    ));
+    await tagRepo.create(
+      Tag(
+        id: id,
+        name: 'Home',
+        color: 0xFFFF0000,
+        position: 0,
+        createdAt: t0.subtract(const Duration(days: 14)),
+      ),
+    );
     // Force updated_at to be old too.
-    await (db.update(db.tags)..where((t) => t.id.equals(id)))
-        .write(TagsCompanion(
-          updatedAt: Value(t0.subtract(const Duration(days: 14))),
-        ));
+    await (db.update(db.tags)..where((t) => t.id.equals(id))).write(
+      TagsCompanion(updatedAt: Value(t0.subtract(const Duration(days: 14)))),
+    );
 
     // *Now* the user changes the color.
-    await tagRepo.update(Tag(
-      id: id,
-      name: 'Home',
-      color: 0xFFFFFF00,
-      position: 0,
-      createdAt: t0.subtract(const Duration(days: 14)),
-    ));
+    await tagRepo.update(
+      Tag(
+        id: id,
+        name: 'Home',
+        color: 0xFFFFFF00,
+        position: 0,
+        createdAt: t0.subtract(const Duration(days: 14)),
+      ),
+    );
 
     final tracker = ChangeTracker(db);
     final changes = await tracker.getChangesSince(t0);

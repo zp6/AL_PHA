@@ -33,22 +33,26 @@ void main() {
   Future<void> seedTask(String taskId) async {
     final boardId = uuid.v4();
     final boardRepo = container.read(boardRepositoryProvider);
-    await boardRepo.create(Board(
-      id: boardId,
-      name: 'b',
-      type: BoardType.weekly,
-      createdAt: DateTime.utc(2026, 5, 8),
-      updatedAt: DateTime.utc(2026, 5, 8),
-      weekStart: DateTime.utc(2026, 5, 4),
-    ));
+    await boardRepo.create(
+      Board(
+        id: boardId,
+        name: 'b',
+        type: BoardType.weekly,
+        createdAt: DateTime.utc(2026, 5, 8),
+        updatedAt: DateTime.utc(2026, 5, 8),
+        weekStart: DateTime.utc(2026, 5, 4),
+      ),
+    );
     final taskRepo = container.read(taskRepositoryProvider);
-    await taskRepo.create(Task(
-      id: taskId,
-      boardId: boardId,
-      title: 'Take out trash',
-      position: 0,
-      createdAt: DateTime.utc(2026, 5, 8),
-    ));
+    await taskRepo.create(
+      Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'Take out trash',
+        position: 0,
+        createdAt: DateTime.utc(2026, 5, 8),
+      ),
+    );
   }
 
   Subtask makeSubtask({
@@ -77,28 +81,25 @@ void main() {
 
       final repo = container.read(subtaskRepositoryProvider);
 
-      final s1 = await repo.create(makeSubtask(
-        taskId: taskId,
-        title: 'Empty kitchen',
-        position: 0,
-      ));
-      final s2 = await repo.create(makeSubtask(
-        taskId: taskId,
-        title: 'Empty bathroom',
-        position: 1,
-      ));
+      final s1 = await repo.create(
+        makeSubtask(taskId: taskId, title: 'Empty kitchen', position: 0),
+      );
+      final s2 = await repo.create(
+        makeSubtask(taskId: taskId, title: 'Empty bathroom', position: 1),
+      );
 
       // Stable ordering by position (ascending).
       final list = await repo.getByTask(taskId);
-      expect(list.map((s) => s.title),
-          ['Empty kitchen', 'Empty bathroom']);
+      expect(list.map((s) => s.title), ['Empty kitchen', 'Empty bathroom']);
 
       // Toggle done + rename.
-      await repo.update(s1.copyWith(
-        done: true,
-        title: 'Empty kitchen ✓',
-        updatedAt: DateTime.utc(2026, 5, 8, 12),
-      ));
+      await repo.update(
+        s1.copyWith(
+          done: true,
+          title: 'Empty kitchen ✓',
+          updatedAt: DateTime.utc(2026, 5, 8, 12),
+        ),
+      );
       final after = await repo.getByTask(taskId);
       expect(after.first.done, isTrue);
       expect(after.first.title, 'Empty kitchen ✓');
@@ -116,11 +117,9 @@ void main() {
 
       final ids = <String>[];
       for (var i = 0; i < 4; i++) {
-        final s = await repo.create(makeSubtask(
-          taskId: taskId,
-          title: 'item-$i',
-          position: i,
-        ));
+        final s = await repo.create(
+          makeSubtask(taskId: taskId, title: 'item-$i', position: i),
+        );
         ids.add(s.id);
       }
 
@@ -128,8 +127,12 @@ void main() {
       await repo.reorder(taskId, ids.reversed.toList());
 
       final result = await repo.getByTask(taskId);
-      expect(result.map((s) => s.title),
-          ['item-3', 'item-2', 'item-1', 'item-0']);
+      expect(result.map((s) => s.title), [
+        'item-3',
+        'item-2',
+        'item-1',
+        'item-0',
+      ]);
     });
 
     test('deleteByTask cascades + tombstones every subtask', () async {
@@ -138,11 +141,9 @@ void main() {
       final repo = container.read(subtaskRepositoryProvider);
 
       for (var i = 0; i < 3; i++) {
-        await repo.create(makeSubtask(
-          taskId: taskId,
-          title: 'item-$i',
-          position: i,
-        ));
+        await repo.create(
+          makeSubtask(taskId: taskId, title: 'item-$i', position: i),
+        );
       }
 
       await repo.deleteByTask(taskId);
@@ -153,30 +154,24 @@ void main() {
       final tombstones = await container
           .read(tombstoneRepositoryProvider)
           .changesSince(null);
-      expect(
-        tombstones.where((t) => t.targetTable == 'subtasks').length,
-        3,
-      );
+      expect(tombstones.where((t) => t.targetTable == 'subtasks').length, 3);
     });
   });
 
   group('ChangeTracker — subtasks (#80)', () {
-    test('emits new subtasks as push changes after a fresh edit',
-        () async {
+    test('emits new subtasks as push changes after a fresh edit', () async {
       final taskId = uuid.v4();
       await seedTask(taskId);
       final repo = container.read(subtaskRepositoryProvider);
 
       // Cursor: T0. Anything written after this should push.
       final t0 = DateTime.utc(2026, 5, 1);
-      await repo.create(makeSubtask(
-        taskId: taskId,
-        title: 'item-1',
-        position: 0,
-      ).copyWith(
-        createdAt: DateTime.utc(2026, 5, 8),
-        updatedAt: DateTime.utc(2026, 5, 8),
-      ));
+      await repo.create(
+        makeSubtask(taskId: taskId, title: 'item-1', position: 0).copyWith(
+          createdAt: DateTime.utc(2026, 5, 8),
+          updatedAt: DateTime.utc(2026, 5, 8),
+        ),
+      );
 
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(t0);
@@ -192,19 +187,15 @@ void main() {
       final taskId = uuid.v4();
       await seedTask(taskId);
       final repo = container.read(subtaskRepositoryProvider);
-      final s = await repo.create(makeSubtask(
-        taskId: taskId,
-        title: 'doomed',
-        position: 0,
-      ));
+      final s = await repo.create(
+        makeSubtask(taskId: taskId, title: 'doomed', position: 0),
+      );
 
       // Cursor in the recent past (relative to the test machine's
       // wall clock). Subtask deletes happen at "now" — using a fixed
       // 2026 date as cursor would put the tombstone in the past
       // depending on test runner clock, masking the bug.
-      final t0 = DateTime.now()
-          .toUtc()
-          .subtract(const Duration(seconds: 5));
+      final t0 = DateTime.now().toUtc().subtract(const Duration(seconds: 5));
 
       // Delete after T0; tombstone should be emitted.
       await repo.delete(s.id);

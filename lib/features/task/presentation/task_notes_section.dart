@@ -27,10 +27,9 @@ class _TaskNotesSectionState extends ConsumerState<TaskNotesSection> {
   Future<void> _addNote() async {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    await ref.read(taskNoteActionsProvider).create(
-      taskId: widget.taskId,
-      content: text,
-    );
+    await ref
+        .read(taskNoteActionsProvider)
+        .create(taskId: widget.taskId, content: text);
     _controller.clear();
   }
 
@@ -87,17 +86,20 @@ class _TaskNotesSectionState extends ConsumerState<TaskNotesSection> {
                 child: Text(
                   'No notes yet.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurface
-                        .withValues(alpha: 0.5),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
               );
             }
             return Column(
-              children: notes.map((note) => _NoteItem(
-                note: note,
-                onDelete: () => _deleteNote(note),
-              )).toList(),
+              children: notes
+                  .map(
+                    (note) => _NoteItem(
+                      note: note,
+                      onDelete: () => _deleteNote(note),
+                    ),
+                  )
+                  .toList(),
             );
           },
           loading: () => const Padding(
@@ -126,7 +128,9 @@ class _NoteItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final timestamp = DateFormat.MMMd().add_jm().format(note.createdAt.toLocal());
+    final timestamp = DateFormat.MMMd().add_jm().format(
+      note.createdAt.toLocal(),
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -137,16 +141,12 @@ class _NoteItem extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  note.content,
-                  style: theme.textTheme.bodyMedium,
-                ),
+                Text(note.content, style: theme.textTheme.bodyMedium),
                 const SizedBox(height: 2),
                 Text(
                   timestamp,
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurface
-                        .withValues(alpha: 0.4),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
                   ),
                 ),
               ],
@@ -160,8 +160,7 @@ class _NoteItem extends StatelessWidget {
               padding: EdgeInsets.zero,
               onPressed: onDelete,
               tooltip: 'Delete note',
-              color: theme.colorScheme.onSurface
-                  .withValues(alpha: 0.3),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
             ),
           ),
         ],

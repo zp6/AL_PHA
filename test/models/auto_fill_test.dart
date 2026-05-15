@@ -373,22 +373,30 @@ void main() {
       // Task was scheduled Mon-Wed but auto-migrated those past
       // days to >. User comes back Wed and marks done.
       await seedMarker(
-        taskId: taskId, boardId: boardId,
-        columnId: colIds[0], symbol: MarkerSymbol.migratedForward,
+        taskId: taskId,
+        boardId: boardId,
+        columnId: colIds[0],
+        symbol: MarkerSymbol.migratedForward,
       );
       await seedMarker(
-        taskId: taskId, boardId: boardId,
-        columnId: colIds[1], symbol: MarkerSymbol.migratedForward,
+        taskId: taskId,
+        boardId: boardId,
+        columnId: colIds[1],
+        symbol: MarkerSymbol.migratedForward,
       );
       await seedMarker(
-        taskId: taskId, boardId: boardId,
-        columnId: colIds[2], symbol: MarkerSymbol.dot,
+        taskId: taskId,
+        boardId: boardId,
+        columnId: colIds[2],
+        symbol: MarkerSymbol.dot,
       );
 
       final actions = container.read(markerActionsProvider);
       await actions.setMarker(
-        boardId: boardId, taskId: taskId,
-        columnId: colIds[2], symbol: MarkerSymbol.x,
+        boardId: boardId,
+        taskId: taskId,
+        columnId: colIds[2],
+        symbol: MarkerSymbol.x,
       );
 
       final markerRepo = container.read(markerRepositoryProvider);
@@ -409,19 +417,25 @@ void main() {
       final colIds = await seedWeeklyBoard(boardId: boardId);
 
       await seedMarker(
-        taskId: taskId, boardId: boardId,
-        columnId: colIds[0], symbol: MarkerSymbol.migratedForward,
+        taskId: taskId,
+        boardId: boardId,
+        columnId: colIds[0],
+        symbol: MarkerSymbol.migratedForward,
       );
       await seedMarker(
-        taskId: taskId, boardId: boardId,
-        columnId: colIds[2], symbol: MarkerSymbol.dot,
+        taskId: taskId,
+        boardId: boardId,
+        columnId: colIds[2],
+        symbol: MarkerSymbol.dot,
       );
 
       final actions = container.read(markerActionsProvider);
       // Mark Wed done — Mon's > becomes <
       await actions.setMarker(
-        boardId: boardId, taskId: taskId,
-        columnId: colIds[2], symbol: MarkerSymbol.x,
+        boardId: boardId,
+        taskId: taskId,
+        columnId: colIds[2],
+        symbol: MarkerSymbol.x,
       );
       final markerRepo = container.read(markerRepositoryProvider);
       expect(
@@ -431,8 +445,10 @@ void main() {
 
       // Clear Wed — Mon's < should restore to >
       await actions.setMarker(
-        boardId: boardId, taskId: taskId,
-        columnId: colIds[2], symbol: null,
+        boardId: boardId,
+        taskId: taskId,
+        columnId: colIds[2],
+        symbol: null,
       );
       expect(
         (await markerRepo.get(taskId, colIds[0]))!.symbol,
@@ -456,13 +472,15 @@ void main() {
         // Real task row required — autoFillMissedDays defensively
         // skips markers whose task isn't on the board (#42 fix).
         final taskRepo = container.read(taskRepositoryProvider);
-        await taskRepo.create(Task(
-          id: taskId,
-          boardId: boardId,
-          title: 'task-1',
-          position: 0,
-          createdAt: monday,
-        ));
+        await taskRepo.create(
+          Task(
+            id: taskId,
+            boardId: boardId,
+            title: 'task-1',
+            position: 0,
+            createdAt: monday,
+          ),
+        );
         // Put a dot on Monday (position 0, which is in the past)
         await seedMarker(
           taskId: taskId,
@@ -494,13 +512,15 @@ void main() {
       // Real task row required — autoFillMissedDays defensively
       // skips markers whose task isn't on the board (#42 fix).
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'task-1',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'task-1',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
 
       // Put dots on Mon and Fri
       await seedMarker(
@@ -527,8 +547,7 @@ void main() {
       expect(fri!.symbol, MarkerSymbol.migratedForward);
     });
 
-    test('one-time event markers are NEVER migrated to > (#42)',
-        () async {
+    test('one-time event markers are NEVER migrated to > (#42)', () async {
       // Spec: one-time events are date-specific and don't migrate.
       // Pre-fix, autoFillMissedDays filtered markers by
       // m.symbol.isScheduled which included MarkerSymbol.event,
@@ -539,23 +558,24 @@ void main() {
       // every run.
       const boardId = 'board-1';
       const taskId = 'jackson-hewitt';
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final colIds = await seedWeeklyBoard(
         boardId: boardId,
         createdAt: lastWeek,
       );
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'Jackson Hewitt - Drop off and Go',
-        position: 0,
-        createdAt: lastWeek,
-        isEvent: true,
-        scheduledTime: '23:00',
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'Jackson Hewitt - Drop off and Go',
+          position: 0,
+          createdAt: lastWeek,
+          isEvent: true,
+          scheduledTime: '23:00',
+        ),
+      );
 
       // Open-circle event marker on a past day.
       await seedMarker(
@@ -571,19 +591,24 @@ void main() {
 
       final markerRepo = container.read(markerRepositoryProvider);
       final tueMarker = await markerRepo.get(taskId, colIds[1]);
-      expect(tueMarker?.symbol, MarkerSymbol.event,
-          reason: 'event markers must stay event, never become >');
+      expect(
+        tueMarker?.symbol,
+        MarkerSymbol.event,
+        reason: 'event markers must stay event, never become >',
+      );
 
       // Migration column on the past board must NOT have flagged
       // this event for next-week carry-forward either.
       final migCol = await markerRepo.get(taskId, colIds[7]);
-      expect(migCol, isNull,
-          reason: 'one-time events do not migrate to next week');
+      expect(
+        migCol,
+        isNull,
+        reason: 'one-time events do not migrate to next week',
+      );
     });
 
     test('orphan dot marker (task missing from board) is NOT migrated '
-        '(defensive — covers stale data after re-FK / migration)',
-        () async {
+        '(defensive — covers stale data after re-FK / migration)', () async {
       // If a marker references a task that no longer exists on
       // this board (e.g. the task was moved by a previous merge or
       // the row was deleted directly), the autofill must skip it
@@ -591,8 +616,7 @@ void main() {
       // migrate something we can't identify" defensiveness as #62.
       const boardId = 'board-1';
       const orphanTaskId = 'gone-task';
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final colIds = await seedWeeklyBoard(
         boardId: boardId,
         createdAt: lastWeek,
@@ -612,9 +636,13 @@ void main() {
 
       final markerRepo = container.read(markerRepositoryProvider);
       final wedMarker = await markerRepo.get(orphanTaskId, colIds[2]);
-      expect(wedMarker?.symbol, MarkerSymbol.dot,
-          reason: 'orphan markers must stay as-is (no migration '
-              'path can identify the right next-week target)');
+      expect(
+        wedMarker?.symbol,
+        MarkerSymbol.dot,
+        reason:
+            'orphan markers must stay as-is (no migration '
+            'path can identify the right next-week target)',
+      );
     });
 
     test('does not touch non-dot symbols', () async {
@@ -671,13 +699,15 @@ void main() {
       // forward dot if it can resolve the task to determine
       // dot/event symbol.
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'test',
-        position: 0,
-        createdAt: now,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'test',
+          position: 0,
+          createdAt: now,
+        ),
+      );
 
       // Need at least one past day on the current week and at least
       // one future day for the test to be meaningful — skip if
@@ -701,13 +731,19 @@ void main() {
       expect(past!.symbol, MarkerSymbol.migratedForward);
       // Today gets a fresh dot.
       final today = await markerRepo.get(taskId, colIds[todayPos]);
-      expect(today, isNotNull,
-          reason: 'today should pick up a carry-forward dot');
+      expect(
+        today,
+        isNotNull,
+        reason: 'today should pick up a carry-forward dot',
+      );
       expect(today!.symbol, MarkerSymbol.dot);
       // Migration column (position 7) stays empty.
       final migCol = await markerRepo.get(taskId, colIds[7]);
-      expect(migCol, isNull,
-          reason: 'mid-week catch-up must not write the migration column');
+      expect(
+        migCol,
+        isNull,
+        reason: 'mid-week catch-up must not write the migration column',
+      );
     });
 
     test('past-week board still sets the migration-column > '
@@ -722,13 +758,15 @@ void main() {
       );
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'test',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'test',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
 
       // A dot somewhere in the past week with no future dot — the
       // task should be flagged for migration to the current week.
@@ -744,8 +782,11 @@ void main() {
 
       final markerRepo = container.read(markerRepositoryProvider);
       final migCol = await markerRepo.get(taskId, colIds[7]);
-      expect(migCol, isNotNull,
-          reason: 'past-week boards still flag the migration column');
+      expect(
+        migCol,
+        isNotNull,
+        reason: 'past-week boards still flag the migration column',
+      );
       expect(migCol!.symbol, MarkerSymbol.migratedForward);
     });
   });
@@ -765,27 +806,25 @@ void main() {
       const newBoardId = 'this-week';
       const taskId = 'rochester-tickets';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
       );
       // Current week board exists and is empty (the cold-launch
       // shape — user mounts the new week, never visits the old).
-      await seedWeeklyBoard(
-        boardId: newBoardId,
-        createdAt: DateTime.now(),
-      );
+      await seedWeeklyBoard(boardId: newBoardId, createdAt: DateTime.now());
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'Buy tickets to Rochester',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'Buy tickets to Rochester',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       // Dot on Wednesday, never marked done.
       await seedMarker(
         taskId: taskId,
@@ -801,8 +840,7 @@ void main() {
 
       // Last week: dot → >.
       final markerRepo = container.read(markerRepositoryProvider);
-      final lastWedMarker =
-          await markerRepo.get(taskId, lastColIds[2]);
+      final lastWedMarker = await markerRepo.get(taskId, lastColIds[2]);
       expect(lastWedMarker?.symbol, MarkerSymbol.migratedForward);
 
       // The migrated task arrived on the current week's board
@@ -811,14 +849,14 @@ void main() {
       expect(
         newTasks.any((t) => t.title == 'Buy tickets to Rochester'),
         isTrue,
-        reason: 'Catch-up autofill on last week must create the '
+        reason:
+            'Catch-up autofill on last week must create the '
             'forward-migrated task on this week',
       );
     });
 
     test('catch-up is idempotent: running autofill twice on the '
-        'same past board does not duplicate the migrated task',
-        () async {
+        'same past board does not duplicate the migrated task', () async {
       // BoardGridBody re-runs _runDailyMaintenance on every
       // AppLifecycleState.resumed, so the catch-up may fire many
       // times. The carry-forward must dedupe by
@@ -828,25 +866,23 @@ void main() {
       const newBoardId = 'this-week';
       const taskId = 'task-x';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
       );
-      await seedWeeklyBoard(
-        boardId: newBoardId,
-        createdAt: DateTime.now(),
-      );
+      await seedWeeklyBoard(boardId: newBoardId, createdAt: DateTime.now());
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'task-x',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'task-x',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       await seedMarker(
         taskId: taskId,
         columnId: lastColIds[1],
@@ -860,11 +896,14 @@ void main() {
       await actions.autoFillMissedDays(boardId: lastBoardId);
 
       final newTasks = await taskRepo.getByBoard(newBoardId);
-      final matches =
-          newTasks.where((t) => t.title == 'task-x').toList();
-      expect(matches, hasLength(1),
-          reason: 'autoFillMissedDays must dedupe by '
-              'migratedFromBoardId + migratedFromTaskId');
+      final matches = newTasks.where((t) => t.title == 'task-x').toList();
+      expect(
+        matches,
+        hasLength(1),
+        reason:
+            'autoFillMissedDays must dedupe by '
+            'migratedFromBoardId + migratedFromTaskId',
+      );
     });
   });
 
@@ -882,25 +921,23 @@ void main() {
       const newBoardId = 'may-04';
       const taskId = 'sus';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
       );
-      await seedWeeklyBoard(
-        boardId: newBoardId,
-        createdAt: DateTime.now(),
-      );
+      await seedWeeklyBoard(boardId: newBoardId, createdAt: DateTime.now());
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'Edit video about SUS',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'Edit video about SUS',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
 
       // x on Sat (pos 5) — task is done for the week.
       await seedMarker(
@@ -942,14 +979,18 @@ void main() {
       expect(
         sunMarker?.symbol,
         isNot(MarkerSymbol.migratedForward),
-        reason: 'completed-row guard must prevent the dot→> '
+        reason:
+            'completed-row guard must prevent the dot→> '
             'conversion that triggers migration',
       );
 
       // 4. The migration column (>) must remain empty.
       final migCol = await markerRepo.get(taskId, lastColIds[7]);
-      expect(migCol, isNull,
-          reason: 'a done row should not get a > on the migration column');
+      expect(
+        migCol,
+        isNull,
+        reason: 'a done row should not get a > on the migration column',
+      );
     });
   });
 
@@ -969,8 +1010,7 @@ void main() {
       const newBoardId = 'may-04';
       const taskId = 'test2';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
@@ -981,13 +1021,15 @@ void main() {
       );
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'test2',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'test2',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       // Seed the end-state of the carry-forward: a single dot at
       // pos 6 (Sun). The within-week walk that produced this is
       // covered by other tests; here we focus on what migration
@@ -1009,19 +1051,26 @@ void main() {
       final newTasks = await taskRepo.getByBoard(newBoardId);
       final migrated = newTasks.firstWhere(
         (t) => t.title == 'test2',
-        orElse: () => throw StateError(
-            'expected a migrated test2 on the new board'),
+        orElse: () =>
+            throw StateError('expected a migrated test2 on the new board'),
       );
 
       // The migrated copy's dot must be at pos 0 (Mon), not pos 6.
       final mon = await markerRepo.get(migrated.id, newColIds[0]);
       final sun = await markerRepo.get(migrated.id, newColIds[6]);
-      expect(mon?.symbol, MarkerSymbol.dot,
-          reason: 'migrated task should land on the first day '
-              "of the new week, not preserve last week's "
-              'rolled-forward end-of-week position');
-      expect(sun, isNull,
-          reason: 'no leftover marker on Sunday of the new week');
+      expect(
+        mon?.symbol,
+        MarkerSymbol.dot,
+        reason:
+            'migrated task should land on the first day '
+            "of the new week, not preserve last week's "
+            'rolled-forward end-of-week position',
+      );
+      expect(
+        sun,
+        isNull,
+        reason: 'no leftover marker on Sunday of the new week',
+      );
     });
 
     test('multi-day source schedule still produces ONE dot at pos 0 '
@@ -1035,8 +1084,7 @@ void main() {
       const newBoardId = 'this-week';
       const taskId = 'multi-day';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
@@ -1047,13 +1095,15 @@ void main() {
       );
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'multi-day',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'multi-day',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       // Dots on Tue (1), Thu (3), Sat (5).
       for (final pos in [1, 3, 5]) {
         await seedMarker(
@@ -1077,15 +1127,18 @@ void main() {
       expect(mon?.symbol, MarkerSymbol.dot);
       for (final pos in [1, 2, 3, 4, 5, 6]) {
         final m = await markerRepo.get(migrated.id, newColIds[pos]);
-        expect(m, isNull,
-            reason: 'pos $pos should NOT have a marker — option-a '
-                'collapses every source position to one Mon dot');
+        expect(
+          m,
+          isNull,
+          reason:
+              'pos $pos should NOT have a marker — option-a '
+              'collapses every source position to one Mon dot',
+        );
       }
     });
 
     test('manual > toggle on the migration column also lands on '
-        'pos 0 of the new week (#71 fix applies to both paths)',
-        () async {
+        'pos 0 of the new week (#71 fix applies to both paths)', () async {
       // _migrateTaskToNextWeek is reached via cycleMarker on the >
       // column; the user explicitly chose to carry the row forward.
       // The same option-(a) rule applies — the migrated copy gets
@@ -1094,8 +1147,7 @@ void main() {
       const newBoardId = 'this-week';
       const taskId = 'manual';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
@@ -1106,13 +1158,15 @@ void main() {
       );
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'manual',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'manual',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       // Source has a dot at pos 4 (Fri); user explicitly toggles >.
       await seedMarker(
         taskId: taskId,
@@ -1123,7 +1177,9 @@ void main() {
 
       // Cycle the migration column (pos 7) — empty → >.
       // This is the path that calls _migrateTaskToNextWeek.
-      await container.read(markerActionsProvider).cycleMarker(
+      await container
+          .read(markerActionsProvider)
+          .cycleMarker(
             boardId: lastBoardId,
             taskId: taskId,
             columnId: lastColIds[7],
@@ -1135,10 +1191,12 @@ void main() {
 
       final mon = await markerRepo.get(migrated.id, newColIds[0]);
       final fri = await markerRepo.get(migrated.id, newColIds[4]);
-      expect(mon?.symbol, MarkerSymbol.dot,
-          reason: 'manual > toggle migration also lands on Mon');
-      expect(fri, isNull,
-          reason: 'source position (Fri) is not preserved');
+      expect(
+        mon?.symbol,
+        MarkerSymbol.dot,
+        reason: 'manual > toggle migration also lands on Mon',
+      );
+      expect(fri, isNull, reason: 'source position (Fri) is not preserved');
     });
   });
 
@@ -1160,13 +1218,15 @@ void main() {
       final colIds = await seedWeeklyBoard(boardId: boardId);
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'test2',
-        position: 0,
-        createdAt: DateTime.now().toUtc(),
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'test2',
+          position: 0,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
 
       // Place / on a past-day column. Pick the column right before
       // today. Skip the test on Mon (no past) since there's no past
@@ -1190,15 +1250,23 @@ void main() {
 
       // Past / preserved (history of "I started this").
       final past = await markerRepo.get(taskId, colIds[slashPos]);
-      expect(past?.symbol, MarkerSymbol.slash,
-          reason: 'past-day / represents real work — never rewritten '
-              'to > by the catch-up');
+      expect(
+        past?.symbol,
+        MarkerSymbol.slash,
+        reason:
+            'past-day / represents real work — never rewritten '
+            'to > by the catch-up',
+      );
 
       // Today gets a fresh dot.
       final today = await markerRepo.get(taskId, colIds[todayPos]);
-      expect(today?.symbol, MarkerSymbol.dot,
-          reason: 'in-progress task on a past day + no done marker '
-              'must carry forward to today');
+      expect(
+        today?.symbol,
+        MarkerSymbol.dot,
+        reason:
+            'in-progress task on a past day + no done marker '
+            'must carry forward to today',
+      );
 
       // Migration column stays empty — this is current-week
       // carry-forward, not next-week migration.
@@ -1214,13 +1282,15 @@ void main() {
       final colIds = await seedWeeklyBoard(boardId: boardId);
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'test2-done',
-        position: 0,
-        createdAt: DateTime.now().toUtc(),
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'test2-done',
+          position: 0,
+          createdAt: DateTime.now().toUtc(),
+        ),
+      );
 
       final now = DateTime.now();
       final todayPos = (now.weekday - DateTime.monday + 7) % 7;
@@ -1247,9 +1317,13 @@ void main() {
 
       final markerRepo = container.read(markerRepositoryProvider);
       final today = await markerRepo.get(taskId, colIds[todayPos]);
-      expect(today, isNull,
-          reason: 'completed-row guard from #72 trumps the slash '
-              'carry-forward — done is sticky');
+      expect(
+        today,
+        isNull,
+        reason:
+            'completed-row guard from #72 trumps the slash '
+            'carry-forward — done is sticky',
+      );
     });
 
     test('past-WEEK board with only / → task migrates to current '
@@ -1258,8 +1332,7 @@ void main() {
       const newBoardId = 'this-week';
       const taskId = 'in-progress-task';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
@@ -1270,13 +1343,15 @@ void main() {
       );
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'in-progress-task',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'in-progress-task',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       // Only marker is / on Wed (pos 2) of last week.
       await seedMarker(
         taskId: taskId,
@@ -1296,9 +1371,13 @@ void main() {
       );
       final markerRepo = container.read(markerRepositoryProvider);
       final mon = await markerRepo.get(migrated.id, newColIds[0]);
-      expect(mon?.symbol, MarkerSymbol.dot,
-          reason: 'past-week / triggers full migration; per #71 the '
-              'dot lands on Monday of the new week');
+      expect(
+        mon?.symbol,
+        MarkerSymbol.dot,
+        reason:
+            'past-week / triggers full migration; per #71 the '
+            'dot lands on Monday of the new week',
+      );
 
       final past = await markerRepo.get(taskId, lastColIds[2]);
       expect(past?.symbol, MarkerSymbol.slash);
@@ -1312,25 +1391,23 @@ void main() {
       const newBoardId = 'this-week';
       const taskId = 'task-with-subtasks';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
       );
-      await seedWeeklyBoard(
-        boardId: newBoardId,
-        createdAt: DateTime.now(),
-      );
+      await seedWeeklyBoard(boardId: newBoardId, createdAt: DateTime.now());
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'task-with-subtasks',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'task-with-subtasks',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       await seedMarker(
         taskId: taskId,
         columnId: lastColIds[2],
@@ -1341,18 +1418,37 @@ void main() {
       // Seed 3 subtasks — two unchecked, one done.
       final subtaskRepo = container.read(subtaskRepositoryProvider);
       final t0 = DateTime.utc(2026, 5, 4);
-      await subtaskRepo.create(Subtask(
-        id: 'st-a', taskId: taskId, title: 'a',
-        done: true, position: 0, createdAt: t0, updatedAt: t0,
-      ));
-      await subtaskRepo.create(Subtask(
-        id: 'st-b', taskId: taskId, title: 'b',
-        position: 1, createdAt: t0, updatedAt: t0,
-      ));
-      await subtaskRepo.create(Subtask(
-        id: 'st-c', taskId: taskId, title: 'c',
-        position: 2, createdAt: t0, updatedAt: t0,
-      ));
+      await subtaskRepo.create(
+        Subtask(
+          id: 'st-a',
+          taskId: taskId,
+          title: 'a',
+          done: true,
+          position: 0,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
+      await subtaskRepo.create(
+        Subtask(
+          id: 'st-b',
+          taskId: taskId,
+          title: 'b',
+          position: 1,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
+      await subtaskRepo.create(
+        Subtask(
+          id: 'st-c',
+          taskId: taskId,
+          title: 'c',
+          position: 2,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
 
       await container
           .read(markerActionsProvider)
@@ -1368,19 +1464,21 @@ void main() {
       // Subtasks copied with titles, positions, AND done state.
       final copied = await subtaskRepo.getByTask(migrated.id);
       expect(copied.map((s) => s.title), ['a', 'b', 'c']);
-      expect(copied.map((s) => s.done), [true, false, false],
-          reason: 'preserve done-state so the user sees what they '
-              'got done before running out of time (#80 spec)');
+      expect(
+        copied.map((s) => s.done),
+        [true, false, false],
+        reason:
+            'preserve done-state so the user sees what they '
+            'got done before running out of time (#80 spec)',
+      );
 
       // Copies have new uuids — never reuse the source ids.
-      expect(copied.map((s) => s.id).toSet(),
-          isNot(contains('st-a')));
+      expect(copied.map((s) => s.id).toSet(), isNot(contains('st-a')));
 
       // Source task's subtasks are untouched.
       final source = await subtaskRepo.getByTask(taskId);
       expect(source, hasLength(3));
-      expect(source.map((s) => s.id),
-          containsAll(['st-a', 'st-b', 'st-c']));
+      expect(source.map((s) => s.id), containsAll(['st-a', 'st-b', 'st-c']));
     });
 
     test('task with no subtasks migrates cleanly — no crash, no '
@@ -1389,25 +1487,23 @@ void main() {
       const newBoardId = 'this-week';
       const taskId = 'no-subtasks';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
       );
-      await seedWeeklyBoard(
-        boardId: newBoardId,
-        createdAt: DateTime.now(),
-      );
+      await seedWeeklyBoard(boardId: newBoardId, createdAt: DateTime.now());
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'no-subtasks',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'no-subtasks',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       await seedMarker(
         taskId: taskId,
         columnId: lastColIds[2],
@@ -1420,8 +1516,7 @@ void main() {
           .autoFillMissedDays(boardId: lastBoardId);
 
       final newTasks = await taskRepo.getByBoard(newBoardId);
-      final migrated =
-          newTasks.firstWhere((t) => t.title == 'no-subtasks');
+      final migrated = newTasks.firstWhere((t) => t.title == 'no-subtasks');
       final subtaskRepo = container.read(subtaskRepositoryProvider);
       final copied = await subtaskRepo.getByTask(migrated.id);
       expect(copied, isEmpty);
@@ -1432,36 +1527,51 @@ void main() {
       const lastBoardId = 'last-week';
       const taskId = 'manual-migrate';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final lastColIds = await seedWeeklyBoard(
         boardId: lastBoardId,
         createdAt: lastWeek,
       );
 
       final taskRepo = container.read(taskRepositoryProvider);
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: lastBoardId,
-        title: 'manual-migrate',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: lastBoardId,
+          title: 'manual-migrate',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
 
       final subtaskRepo = container.read(subtaskRepositoryProvider);
       final t0 = DateTime.utc(2026, 5, 4);
-      await subtaskRepo.create(Subtask(
-        id: 'mst-1', taskId: taskId, title: 'step 1',
-        position: 0, createdAt: t0, updatedAt: t0,
-      ));
-      await subtaskRepo.create(Subtask(
-        id: 'mst-2', taskId: taskId, title: 'step 2',
-        position: 1, createdAt: t0, updatedAt: t0,
-      ));
+      await subtaskRepo.create(
+        Subtask(
+          id: 'mst-1',
+          taskId: taskId,
+          title: 'step 1',
+          position: 0,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
+      await subtaskRepo.create(
+        Subtask(
+          id: 'mst-2',
+          taskId: taskId,
+          title: 'step 2',
+          position: 1,
+          createdAt: t0,
+          updatedAt: t0,
+        ),
+      );
 
       // Cycle the migration column (pos 7) — empty → >, which
       // triggers _migrateTaskToNextWeek.
-      await container.read(markerActionsProvider).cycleMarker(
+      await container
+          .read(markerActionsProvider)
+          .cycleMarker(
             boardId: lastBoardId,
             taskId: taskId,
             columnId: lastColIds[7],
@@ -1509,27 +1619,25 @@ void main() {
       const taskId = 't1';
       const existingMigrationId = 'pre-existing-migration';
 
-      final lastWeek =
-          DateTime.now().subtract(const Duration(days: 7));
+      final lastWeek = DateTime.now().subtract(const Duration(days: 7));
       final colIds = await seedWeeklyBoard(
         boardId: sourceId,
         createdAt: lastWeek,
       );
-      await seedWeeklyBoard(
-        boardId: targetId,
-        createdAt: DateTime.now(),
-      );
+      await seedWeeklyBoard(boardId: targetId, createdAt: DateTime.now());
 
       final taskRepo = container.read(taskRepositoryProvider);
 
       // Source task with a dot — about to trigger migration.
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: sourceId,
-        title: 'recovered task',
-        position: 0,
-        createdAt: lastWeek,
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: sourceId,
+          title: 'recovered task',
+          position: 0,
+          createdAt: lastWeek,
+        ),
+      );
       await seedMarker(
         taskId: taskId,
         columnId: colIds[2],
@@ -1539,15 +1647,17 @@ void main() {
 
       // Pre-existing migration on the target board, pointing at a
       // stale source-board id (the duplicated/merged-away one).
-      await taskRepo.create(Task(
-        id: existingMigrationId,
-        boardId: targetId,
-        title: 'recovered task',
-        position: 0,
-        createdAt: DateTime.now(),
-        migratedFromBoardId: staleSourceId,
-        migratedFromTaskId: taskId,
-      ));
+      await taskRepo.create(
+        Task(
+          id: existingMigrationId,
+          boardId: targetId,
+          title: 'recovered task',
+          position: 0,
+          createdAt: DateTime.now(),
+          migratedFromBoardId: staleSourceId,
+          migratedFromTaskId: taskId,
+        ),
+      );
 
       await container
           .read(markerActionsProvider)
@@ -1559,10 +1669,14 @@ void main() {
       final matches = targetTasks
           .where((t) => t.migratedFromTaskId == taskId)
           .toList();
-      expect(matches, hasLength(1),
-          reason: 'dedup must catch the existing migration even '
-              'when its migratedFromBoardId is stale — otherwise a '
-              'duplicate row appears with the same source task id');
+      expect(
+        matches,
+        hasLength(1),
+        reason:
+            'dedup must catch the existing migration even '
+            'when its migratedFromBoardId is stale — otherwise a '
+            'duplicate row appears with the same source task id',
+      );
     });
   });
 

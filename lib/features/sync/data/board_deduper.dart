@@ -39,27 +39,33 @@ class BoardDeduper {
     final nowIso = DateTime.now().toUtc().toIso8601String();
     final nowEpoch = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
 
-    final groups = await _db.customSelect(
-      'SELECT week_start FROM boards '
-      'WHERE type = ? AND archived = 0 '
-      'AND week_start IS NOT NULL '
-      'GROUP BY week_start HAVING COUNT(*) > 1',
-      variables: [const Variable('weekly')],
-    ).get();
+    final groups = await _db
+        .customSelect(
+          'SELECT week_start FROM boards '
+          'WHERE type = ? AND archived = 0 '
+          'AND week_start IS NOT NULL '
+          'GROUP BY week_start HAVING COUNT(*) > 1',
+          variables: [const Variable('weekly')],
+        )
+        .get();
 
     for (final g in groups) {
       final weekStart = g.read<int>('week_start');
-      final boardRows = await _db.customSelect(
-        'SELECT id FROM boards '
-        'WHERE type = ? AND archived = 0 AND week_start = ? '
-        'ORDER BY created_at ASC, id ASC',
-        variables: [const Variable('weekly'), Variable(weekStart)],
-      ).get();
+      final boardRows = await _db
+          .customSelect(
+            'SELECT id FROM boards '
+            'WHERE type = ? AND archived = 0 AND week_start = ? '
+            'ORDER BY created_at ASC, id ASC',
+            variables: [const Variable('weekly'), Variable(weekStart)],
+          )
+          .get();
       if (boardRows.length < 2) continue;
 
       final canonicalId = boardRows.first.read<String>('id');
-      final dupIds =
-          boardRows.skip(1).map((r) => r.read<String>('id')).toList();
+      final dupIds = boardRows
+          .skip(1)
+          .map((r) => r.read<String>('id'))
+          .toList();
 
       for (final dupId in dupIds) {
         // Outer safety gate (#62): only auto-merge if the duplicate
@@ -117,13 +123,15 @@ class BoardDeduper {
         });
         if (!merged) continue;
 
-        deletes.add(SyncChange(
-          table: 'boards',
-          id: dupId,
-          data: {'id': dupId},
-          updatedAt: nowIso,
-          deleted: true,
-        ));
+        deletes.add(
+          SyncChange(
+            table: 'boards',
+            id: dupId,
+            data: {'id': dupId},
+            updatedAt: nowIso,
+            deleted: true,
+          ),
+        );
       }
     }
 
@@ -147,15 +155,19 @@ class BoardDeduper {
   /// "zero columns" would block every legit merge. User data is
   /// what we're trying not to silently re-FK.
   Future<bool> _boardHasUserData(String boardId) async {
-    final tasks = await _db.customSelect(
-      'SELECT 1 FROM tasks WHERE board_id = ? LIMIT 1',
-      variables: [Variable(boardId)],
-    ).get();
+    final tasks = await _db
+        .customSelect(
+          'SELECT 1 FROM tasks WHERE board_id = ? LIMIT 1',
+          variables: [Variable(boardId)],
+        )
+        .get();
     if (tasks.isNotEmpty) return true;
-    final markers = await _db.customSelect(
-      'SELECT 1 FROM markers WHERE board_id = ? LIMIT 1',
-      variables: [Variable(boardId)],
-    ).get();
+    final markers = await _db
+        .customSelect(
+          'SELECT 1 FROM markers WHERE board_id = ? LIMIT 1',
+          variables: [Variable(boardId)],
+        )
+        .get();
     return markers.isNotEmpty;
   }
 
@@ -176,19 +188,22 @@ class BoardDeduper {
     int nowEpoch,
   ) async {
     // position → column_id on the canonical board
-    final toCols = await _db.customSelect(
-      'SELECT id, position FROM board_columns WHERE board_id = ?',
-      variables: [Variable(toId)],
-    ).get();
+    final toCols = await _db
+        .customSelect(
+          'SELECT id, position FROM board_columns WHERE board_id = ?',
+          variables: [Variable(toId)],
+        )
+        .get();
     final toColByPos = <int, String>{
-      for (final c in toCols)
-        c.read<int>('position'): c.read<String>('id'),
+      for (final c in toCols) c.read<int>('position'): c.read<String>('id'),
     };
 
-    final fromCols = await _db.customSelect(
-      'SELECT id, position FROM board_columns WHERE board_id = ?',
-      variables: [Variable(fromId)],
-    ).get();
+    final fromCols = await _db
+        .customSelect(
+          'SELECT id, position FROM board_columns WHERE board_id = ?',
+          variables: [Variable(fromId)],
+        )
+        .get();
 
     // Re-FK markers per column.
     for (final fc in fromCols) {
@@ -233,15 +248,11 @@ class BoardDeduper {
     }
 
     // Drop the duplicate's columns (no markers reference them now).
-    await _db.customStatement(
-      'DELETE FROM board_columns WHERE board_id = ?',
-      [fromId],
-    );
+    await _db.customStatement('DELETE FROM board_columns WHERE board_id = ?', [
+      fromId,
+    ]);
 
     // Drop the duplicate board itself.
-    await _db.customStatement(
-      'DELETE FROM boards WHERE id = ?',
-      [fromId],
-    );
+    await _db.customStatement('DELETE FROM boards WHERE id = ?', [fromId]);
   }
 }

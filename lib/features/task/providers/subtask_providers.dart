@@ -8,10 +8,7 @@ part 'subtask_providers.g.dart';
 /// Live subtasks for a given task, ordered by position. Drift's
 /// `watch()` rewakes every consumer when the row changes (#80).
 @riverpod
-Stream<List<Subtask>> subtasksByTask(
-  SubtasksByTaskRef ref,
-  String taskId,
-) {
+Stream<List<Subtask>> subtasksByTask(SubtasksByTaskRef ref, String taskId) {
   final repo = ref.watch(subtaskRepositoryProvider);
   return repo.watchByTask(taskId);
 }

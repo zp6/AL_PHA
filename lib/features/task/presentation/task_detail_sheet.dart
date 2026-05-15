@@ -163,8 +163,8 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     _scheduledDays = freq == RecurrenceFrequency.daily
         ? {0, 1, 2, 3, 4, 5, 6}
         : days.isNotEmpty
-            ? days
-            : Set<int>.from(widget.markerPositions);
+        ? days
+        : Set<int>.from(widget.markerPositions);
     _selectedTagIds = widget.currentTags.map((t) => t.id).toList();
     // Snapshot the row's current updated_at for #86 conflict detection.
     // Scheduled on the next frame so the Drift query runs after the
@@ -193,7 +193,11 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     // Convert UTC time to local for display.
     final now = DateTime.now();
     final utcDt = DateTime.utc(
-      now.year, now.month, now.day, utcHour, utcMinute,
+      now.year,
+      now.month,
+      now.day,
+      utcHour,
+      utcMinute,
     );
     final local = utcDt.toLocal();
     return TimeOfDay(hour: local.hour, minute: local.minute);
@@ -204,7 +208,11 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     if (time == null) return null;
     final now = DateTime.now();
     final localDt = DateTime(
-      now.year, now.month, now.day, time.hour, time.minute,
+      now.year,
+      now.month,
+      now.day,
+      time.hour,
+      time.minute,
     );
     final utc = localDt.toUtc();
     return '${utc.hour.toString().padLeft(2, '0')}:'
@@ -230,9 +238,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
   List<DateTime> _resolveMonthlyAnchors() {
     final ws = widget.boardWeekStart;
     if (ws != null && _scheduledDays.isNotEmpty) {
-      return _scheduledDays
-          .map((pos) => ws.add(Duration(days: pos)))
-          .toList()
+      return _scheduledDays.map((pos) => ws.add(Duration(days: pos))).toList()
         ..sort((a, b) => a.compareTo(b));
     }
     return [
@@ -333,7 +339,8 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     // If the recurrence rule changed on a recurring task,
     // automatically propagate to the whole series (changing
     // the repeat schedule is always a series-level change).
-    final recurrenceChanged = widget.task.isRecurring &&
+    final recurrenceChanged =
+        widget.task.isRecurring &&
         updated.recurrenceRule != widget.task.recurrenceRule;
 
     if (recurrenceChanged && widget.onSaveAll != null) {
@@ -353,9 +360,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
       }
       if (choice == _SeriesChoice.thisOne) {
         await widget.onSave(
-          updated.copyWith(
-            recurrenceRule: buildByDayOnly(_scheduledDays),
-          ),
+          updated.copyWith(recurrenceRule: buildByDayOnly(_scheduledDays)),
         );
       } else {
         if (widget.onSaveAll != null) {
@@ -402,8 +407,8 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     // left behind by "End Series"). A `migratedFromTaskId` alone
     // does NOT make a task a series — a one-off carried forward
     // via the `>` migration column is still a one-off.
-    final isPartOfSeries = widget.task.isSeriesInstance ||
-        widget.task.recurrenceRule != null;
+    final isPartOfSeries =
+        widget.task.isSeriesInstance || widget.task.recurrenceRule != null;
     if (isPartOfSeries && widget.onDeleteAll != null) {
       final choice = await _showSeriesPrompt('Delete');
       if (choice == null) return;
@@ -473,13 +478,11 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
             child: const Text('Cancel'),
           ),
           OutlinedButton(
-            onPressed: () =>
-                Navigator.of(ctx).pop(_SeriesChoice.thisOne),
+            onPressed: () => Navigator.of(ctx).pop(_SeriesChoice.thisOne),
             child: Text('This ${_isEvent ? 'Event' : 'Task'}'),
           ),
           FilledButton(
-            onPressed: () =>
-                Navigator.of(ctx).pop(_SeriesChoice.all),
+            onPressed: () => Navigator.of(ctx).pop(_SeriesChoice.all),
             child: const Text('Entire Series'),
           ),
         ],
@@ -559,8 +562,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
       onTap: () async {
         final picked = await showTimePicker(
           context: context,
-          initialTime:
-              _scheduledTime ?? const TimeOfDay(hour: 9, minute: 0),
+          initialTime: _scheduledTime ?? const TimeOfDay(hour: 9, minute: 0),
         );
         if (picked != null) {
           setState(() => _scheduledTime = picked);
@@ -573,8 +575,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
           suffixIcon: _scheduledTime != null
               ? IconButton(
                   icon: const Icon(Icons.clear),
-                  onPressed: () =>
-                      setState(() => _scheduledTime = null),
+                  onPressed: () => setState(() => _scheduledTime = null),
                 )
               : const Icon(Icons.access_time),
         ),
@@ -584,8 +585,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
               : 'No time set',
           style: _scheduledTime == null
               ? theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurface
-                      .withValues(alpha: 0.5),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                 )
               : null,
         ),
@@ -612,10 +612,9 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
           isDense: true,
           isExpanded: true,
           items: frequencies
-              .map((f) => DropdownMenuItem(
-                    value: f,
-                    child: Text(f.displayName),
-                  ))
+              .map(
+                (f) => DropdownMenuItem(value: f, child: Text(f.displayName)),
+              )
               .toList(),
           onChanged: (v) {
             if (v != null) {
@@ -641,272 +640,274 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     return PopScope(
       onPopInvokedWithResult: _onDismissed,
       child: Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Drag handle
-            Center(
-              child: Container(
-                width: 32,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-
-            // Title
-            TextField(
-              controller: _titleCtrl,
-              autofocus: false,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Title',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Description
-            TextField(
-              controller: _descCtrl,
-              maxLines: 3,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                labelText: 'Description',
-                border: OutlineInputBorder(),
-                alignLabelWithHint: true,
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Subtasks (#80)
-            SubtaskSection(
-              taskId: widget.task.id,
-              boardId: widget.task.boardId,
-              seriesId: widget.task.seriesId,
-              isEvent: widget.task.isEvent,
-              isLocked: widget.task.state == TaskState.wontDo ||
-                  widget.task.state == TaskState.cancelled,
-              onToggled: (_) {
-                // Auto-progress hook (#80): subtask activity flips
-                // the parent's marker on today's column to /. The
-                // helper is a no-op when the task is on a past or
-                // future week, or the marker is already resolved.
-                ref.read(markerActionsProvider).flagInProgressForToday(
-                      boardId: widget.task.boardId,
-                      taskId: widget.task.id,
-                    );
-              },
-            ),
-            const SizedBox(height: 12),
-
-            // Priority selector
-            InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Priority',
-                border: OutlineInputBorder(),
-              ),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<int>(
-                  value: _priority,
-                  isDense: true,
-                  isExpanded: true,
-                  items: List.generate(
-                    _priorityLabels.length,
-                    (i) => DropdownMenuItem(
-                      value: i,
-                      child: Text(_priorityLabels[i]),
-                    ),
+        padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 32,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+                    borderRadius: BorderRadius.circular(2),
                   ),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _priority = v);
-                  },
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
 
-            // Deadline picker
-            InkWell(
-              onTap: _pickDeadline,
-              child: InputDecorator(
-                decoration: InputDecoration(
-                  labelText: 'Deadline',
-                  border: const OutlineInputBorder(),
-                  suffixIcon: _deadline != null
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () => setState(() => _deadline = null),
-                        )
-                      : const Icon(Icons.calendar_today),
-                ),
-                child: Text(
-                  _deadline != null
-                      ? '${_deadline!.year}-'
-                            '${_deadline!.month.toString().padLeft(2, '0')}-'
-                            '${_deadline!.day.toString().padLeft(2, '0')}'
-                      : 'No deadline',
-                  style: _deadline == null
-                      ? theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface.withValues(
-                            alpha: 0.5,
-                          ),
-                        )
-                      : null,
+              // Title
+              TextField(
+                controller: _titleCtrl,
+                autofocus: false,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Title',
+                  border: OutlineInputBorder(),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
-            // Tags
-            if (widget.availableTags.isNotEmpty) ...[
-              Text('Tags', style: theme.textTheme.labelMedium),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: widget.availableTags.map((tag) {
-                  final selected = _selectedTagIds.contains(tag.id);
-                  final atMax = _selectedTagIds.length >= 4;
-                  return FilterChip(
-                    label: Text(tag.name),
-                    selected: selected,
-                    showCheckmark: false,
-                    avatar: CircleAvatar(
-                      backgroundColor:
-                          TagPalette.colorFromValue(tag.color),
-                      radius: 6,
+              // Description
+              TextField(
+                controller: _descCtrl,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Subtasks (#80)
+              SubtaskSection(
+                taskId: widget.task.id,
+                boardId: widget.task.boardId,
+                seriesId: widget.task.seriesId,
+                isEvent: widget.task.isEvent,
+                isLocked:
+                    widget.task.state == TaskState.wontDo ||
+                    widget.task.state == TaskState.cancelled,
+                onToggled: (_) {
+                  // Auto-progress hook (#80): subtask activity flips
+                  // the parent's marker on today's column to /. The
+                  // helper is a no-op when the task is on a past or
+                  // future week, or the marker is already resolved.
+                  ref
+                      .read(markerActionsProvider)
+                      .flagInProgressForToday(
+                        boardId: widget.task.boardId,
+                        taskId: widget.task.id,
+                      );
+                },
+              ),
+              const SizedBox(height: 12),
+
+              // Priority selector
+              InputDecorator(
+                decoration: const InputDecoration(
+                  labelText: 'Priority',
+                  border: OutlineInputBorder(),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<int>(
+                    value: _priority,
+                    isDense: true,
+                    isExpanded: true,
+                    items: List.generate(
+                      _priorityLabels.length,
+                      (i) => DropdownMenuItem(
+                        value: i,
+                        child: Text(_priorityLabels[i]),
+                      ),
                     ),
-                    onSelected: (!selected && atMax)
-                        ? null
-                        : (v) => setState(() {
+                    onChanged: (v) {
+                      if (v != null) setState(() => _priority = v);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Deadline picker
+              InkWell(
+                onTap: _pickDeadline,
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Deadline',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: _deadline != null
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () => setState(() => _deadline = null),
+                          )
+                        : const Icon(Icons.calendar_today),
+                  ),
+                  child: Text(
+                    _deadline != null
+                        ? '${_deadline!.year}-'
+                              '${_deadline!.month.toString().padLeft(2, '0')}-'
+                              '${_deadline!.day.toString().padLeft(2, '0')}'
+                        : 'No deadline',
+                    style: _deadline == null
+                        ? theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurface.withValues(
+                              alpha: 0.5,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Tags
+              if (widget.availableTags.isNotEmpty) ...[
+                Text('Tags', style: theme.textTheme.labelMedium),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: widget.availableTags.map((tag) {
+                    final selected = _selectedTagIds.contains(tag.id);
+                    final atMax = _selectedTagIds.length >= 4;
+                    return FilterChip(
+                      label: Text(tag.name),
+                      selected: selected,
+                      showCheckmark: false,
+                      avatar: CircleAvatar(
+                        backgroundColor: TagPalette.colorFromValue(tag.color),
+                        radius: 6,
+                      ),
+                      onSelected: (!selected && atMax)
+                          ? null
+                          : (v) => setState(() {
                               if (v) {
                                 _selectedTagIds.add(tag.id);
                               } else {
                                 _selectedTagIds.remove(tag.id);
                               }
                             }),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-            ],
-
-            // Event toggle
-            SwitchListTile(
-              title: const Text('Event'),
-              subtitle: const Text('Mark as an event with a scheduled time'),
-              value: _isEvent,
-              contentPadding: EdgeInsets.zero,
-              onChanged: (v) => setState(() {
-                _isEvent = v;
-                if (!v) {
-                  _scheduledTime = null;
-                  _recurrence = RecurrenceFrequency.none;
-                  _scheduledDays.clear();
-                }
-              }),
-            ),
-
-            // Event-specific fields
-            if (_isEvent) ...[
-              const SizedBox(height: 4),
-              _buildDayPicker(theme),
-              const SizedBox(height: 12),
-              _buildTimePicker(theme),
-              const SizedBox(height: 12),
-              _buildFrequencyDropdown(),
-            ],
-
-            // Recurrence fields for non-event tasks.
-            if (!_isEvent) ...[
-              const SizedBox(height: 4),
-              _buildDayPicker(theme),
-              const SizedBox(height: 12),
-              _buildFrequencyDropdown(),
-            ],
-
-            const SizedBox(height: 12),
-
-            // Notes
-            Divider(
-              color: theme.colorScheme.onSurface
-                  .withValues(alpha: 0.12),
-            ),
-            const SizedBox(height: 8),
-            TaskNotesSection(taskId: widget.task.id),
-
-            const SizedBox(height: 24),
-
-            // Action buttons
-            Row(
-              children: [
-                // Delete button
-                TextButton.icon(
-                  onPressed: _confirmDelete,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Delete'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
-                  ),
+                    );
+                  }).toList(),
                 ),
-                if (widget.onWontDo != null) ...[
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    onPressed: () {
-                      _saved = true;
-                      widget.onWontDo!();
-                      Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Icons.block),
-                    label: const Text("Won't Do"),
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.onSurface
-                          .withValues(alpha: 0.6),
-                    ),
-                  ),
-                ],
-                if (widget.onReopen != null) ...[
-                  const SizedBox(width: 8),
-                  TextButton.icon(
-                    onPressed: () {
-                      _saved = true;
-                      widget.onReopen!();
-                      Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Icons.replay),
-                    label: const Text('Reopen'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.primary,
-                    ),
-                  ),
-                ],
-                const Spacer(),
-                // Cancel button — discards changes.
-                OutlinedButton(
-                  onPressed: () {
-                    _cancelled = true;
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('Cancel'),
-                ),
+                const SizedBox(height: 12),
               ],
-            ),
-            const SizedBox(height: 8),
-          ],
+
+              // Event toggle
+              SwitchListTile(
+                title: const Text('Event'),
+                subtitle: const Text('Mark as an event with a scheduled time'),
+                value: _isEvent,
+                contentPadding: EdgeInsets.zero,
+                onChanged: (v) => setState(() {
+                  _isEvent = v;
+                  if (!v) {
+                    _scheduledTime = null;
+                    _recurrence = RecurrenceFrequency.none;
+                    _scheduledDays.clear();
+                  }
+                }),
+              ),
+
+              // Event-specific fields
+              if (_isEvent) ...[
+                const SizedBox(height: 4),
+                _buildDayPicker(theme),
+                const SizedBox(height: 12),
+                _buildTimePicker(theme),
+                const SizedBox(height: 12),
+                _buildFrequencyDropdown(),
+              ],
+
+              // Recurrence fields for non-event tasks.
+              if (!_isEvent) ...[
+                const SizedBox(height: 4),
+                _buildDayPicker(theme),
+                const SizedBox(height: 12),
+                _buildFrequencyDropdown(),
+              ],
+
+              const SizedBox(height: 12),
+
+              // Notes
+              Divider(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.12),
+              ),
+              const SizedBox(height: 8),
+              TaskNotesSection(taskId: widget.task.id),
+
+              const SizedBox(height: 24),
+
+              // Action buttons
+              Row(
+                children: [
+                  // Delete button
+                  TextButton.icon(
+                    onPressed: _confirmDelete,
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                    ),
+                  ),
+                  if (widget.onWontDo != null) ...[
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: () {
+                        _saved = true;
+                        widget.onWontDo!();
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Icons.block),
+                      label: const Text("Won't Do"),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.6,
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (widget.onReopen != null) ...[
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: () {
+                        _saved = true;
+                        widget.onReopen!();
+                        Navigator.of(context).pop();
+                      },
+                      icon: const Icon(Icons.replay),
+                      label: const Text('Reopen'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: theme.colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  // Cancel button — discards changes.
+                  OutlinedButton(
+                    onPressed: () {
+                      _cancelled = true;
+                      Navigator.of(context).pop();
+                    },
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }

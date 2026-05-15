@@ -16,8 +16,7 @@ import 'package:planyr/features/auth/domain/auth_state.dart';
 /// instant survives serialization regardless of host TZ.
 void main() {
   group('AuthTokens.expiresAt persistence', () {
-    test('toJson emits UTC epoch milliseconds (int), not a string',
-        () {
+    test('toJson emits UTC epoch milliseconds (int), not a string', () {
       final tokens = AuthTokens(
         accessToken: 'a',
         idToken: 'i',
@@ -50,9 +49,13 @@ void main() {
       );
 
       expect(restored.expiresAt.toUtc(), original.expiresAt.toUtc());
-      expect(restored.expiresAt.isUtc, isTrue,
-          reason: 'Restored DateTime must be UTC so isExpired '
-              'comparisons are TZ-independent');
+      expect(
+        restored.expiresAt.isUtc,
+        isTrue,
+        reason:
+            'Restored DateTime must be UTC so isExpired '
+            'comparisons are TZ-independent',
+      );
     });
 
     test('legacy ISO-string format still parses (back-compat)', () {
@@ -80,8 +83,7 @@ void main() {
     test('isExpired uses UTC comparison, not host-local', () {
       // expiresAt 1 hour in the future (UTC instant). isExpired
       // must be false regardless of host TZ.
-      final futureUtc =
-          DateTime.now().toUtc().add(const Duration(hours: 1));
+      final futureUtc = DateTime.now().toUtc().add(const Duration(hours: 1));
       final tokens = AuthTokens(
         accessToken: 'a',
         idToken: 'i',
@@ -95,8 +97,7 @@ void main() {
         accessToken: 'a',
         idToken: 'i',
         refreshToken: 'r',
-        expiresAt:
-            DateTime.now().toUtc().subtract(const Duration(hours: 1)),
+        expiresAt: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
       );
       expect(pastTokens.isExpired, isTrue);
     });

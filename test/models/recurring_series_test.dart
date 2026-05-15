@@ -9,6 +9,7 @@ import 'package:planyr/features/column/domain/board_column.dart';
 import 'package:planyr/features/column/domain/weekly_columns.dart';
 import 'package:planyr/features/marker/domain/marker.dart';
 import 'package:planyr/features/marker/domain/marker_symbol.dart';
+import 'package:planyr/features/series/domain/recurring_series.dart';
 import 'package:planyr/features/marker/providers/marker_providers.dart';
 import 'package:planyr/features/series/providers/series_providers.dart';
 import 'package:planyr/features/tag/domain/tag.dart';
@@ -42,31 +43,34 @@ void main() {
     final boardId = uuid.v4();
     final now = DateTime.now();
 
-    await boardRepo.create(Board(
-      id: boardId,
-      name: weekBoardName(weekStart),
-      type: BoardType.weekly,
-      weekStart: weekStart,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    await boardRepo.create(
+      Board(
+        id: boardId,
+        name: weekBoardName(weekStart),
+        type: BoardType.weekly,
+        weekStart: weekStart,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
 
     for (final col in weeklyColumnDefs()) {
-      await colRepo.create(BoardColumn(
-        id: uuid.v4(),
-        boardId: boardId,
-        label: col.label,
-        position: col.position,
-        type: col.type,
-      ));
+      await colRepo.create(
+        BoardColumn(
+          id: uuid.v4(),
+          boardId: boardId,
+          label: col.label,
+          position: col.position,
+          type: col.type,
+        ),
+      );
     }
     return boardId;
   }
 
   group('Series creation', () {
     test('createFromTask creates series and links task', () async {
-      final boardId =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
+      final boardId = await createWeeklyBoard(DateTime(2026, 3, 23));
       final taskRepo = container.read(taskRepositoryProvider);
 
       final task = Task(
@@ -92,23 +96,23 @@ void main() {
     });
 
     test('createFromTask copies tags to series', () async {
-      final boardId =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
+      final boardId = await createWeeklyBoard(DateTime(2026, 3, 23));
       final taskRepo = container.read(taskRepositoryProvider);
       final tagRepo = container.read(tagRepositoryProvider);
       final taskTagRepo = container.read(taskTagRepositoryProvider);
-      final seriesTagRepo =
-          container.read(seriesTagRepositoryProvider);
+      final seriesTagRepo = container.read(seriesTagRepositoryProvider);
 
       // Create a tag.
       final tagId = uuid.v4();
-      await tagRepo.create(Tag(
-        id: tagId,
-        name: 'Health',
-        color: 0xFF00FF00,
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await tagRepo.create(
+        Tag(
+          id: tagId,
+          name: 'Health',
+          color: 0xFF00FF00,
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       // Create task with tag.
       final task = Task(
@@ -127,8 +131,7 @@ void main() {
           .createFromTask(task, boardWeekStart: DateTime(2026, 3, 23));
 
       // Series should have the tag.
-      final seriesTags =
-          await seriesTagRepo.getTagsForSeries(series.id);
+      final seriesTags = await seriesTagRepo.getTagsForSeries(series.id);
       expect(seriesTags.length, 1);
       expect(seriesTags.first.name, 'Health');
     });
@@ -136,26 +139,25 @@ void main() {
 
   group('Materialization', () {
     test('materialize creates task with markers and tags', () async {
-      final board1Id =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
-      final board2Id =
-          await createWeeklyBoard(DateTime(2026, 3, 30));
+      final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
+      final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
       final markerRepo = container.read(markerRepositoryProvider);
       final tagRepo = container.read(tagRepositoryProvider);
-      final seriesTagRepo =
-          container.read(seriesTagRepositoryProvider);
+      final seriesTagRepo = container.read(seriesTagRepositoryProvider);
       final taskTagRepo = container.read(taskTagRepositoryProvider);
 
       // Create a tag.
       final tagId = uuid.v4();
-      await tagRepo.create(Tag(
-        id: tagId,
-        name: 'Health',
-        color: 0xFF00FF00,
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await tagRepo.create(
+        Tag(
+          id: tagId,
+          name: 'Health',
+          color: 0xFF00FF00,
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       // Create task + series on board 1.
       final task = Task(
@@ -185,26 +187,74 @@ void main() {
 
       // Should have markers on Mon(0), Wed(2), Fri(4).
       final markers = await markerRepo.getByBoard(board2Id);
-      final taskMarkers =
-          markers.where((m) => m.taskId == materialized.id).toList();
+      final taskMarkers = markers
+          .where((m) => m.taskId == materialized.id)
+          .toList();
       expect(taskMarkers.length, 3);
-      expect(
-        taskMarkers.every((m) => m.symbol == MarkerSymbol.dot),
-        isTrue,
-      );
+      expect(taskMarkers.every((m) => m.symbol == MarkerSymbol.dot), isTrue);
 
       // Should have the tag.
-      final tags =
-          await taskTagRepo.getTagsForTask(materialized.id);
+      final tags = await taskTagRepo.getTagsForTask(materialized.id);
       expect(tags.length, 1);
       expect(tags.first.name, 'Health');
     });
 
+    test('materialize places a marker for a MONTHLY series on the '
+        'day-of-month\'s weekday (regression for the empty-marker '
+        'bug)', () async {
+      // Earlier the materializer used parseRRule(...).days, which is
+      // BYDAY-only and therefore empty for monthly rules — virtual
+      // monthly instances would materialize as a task row with no
+      // markers, leaving the user with an apparent ghost task.
+      //
+      // Setup: monthly-on-the-1st series. Materialize on the
+      // week of Mar 30 2026 — Apr 1 is in that week (Wednesday,
+      // position 2 with Mon=first day of week).
+      final boardId = await createWeeklyBoard(DateTime(2026, 3, 30));
+      final taskRepo = container.read(taskRepositoryProvider);
+      final markerRepo = container.read(markerRepositoryProvider);
+      final seriesRepo = container.read(seriesRepositoryProvider);
+
+      final series = RecurringSeries(
+        id: uuid.v4(),
+        title: 'Pay rent',
+        recurrenceRule: 'FREQ=MONTHLY;BYMONTHDAY=1',
+        priority: 0,
+        isEvent: false,
+        createdAt: DateTime.utc(2026, 1, 1),
+      );
+      await seriesRepo.create(series);
+
+      final materialized = await container
+          .read(seriesActionsProvider)
+          .materialize(series: series, boardId: boardId);
+
+      final markers = await markerRepo.getByBoard(boardId);
+      final taskMarkers = markers
+          .where((m) => m.taskId == materialized.id)
+          .toList();
+      expect(
+        taskMarkers,
+        hasLength(1),
+        reason:
+            'monthly series should place exactly one marker on '
+            'the weekday Apr 1 falls on',
+      );
+      expect(taskMarkers.single.symbol, MarkerSymbol.dot);
+
+      // Confirm the marker is on the correct column (Wed, position 2).
+      final columns = await container
+          .read(columnRepositoryProvider)
+          .getByBoard(boardId);
+      final wedCol = columns.firstWhere((c) => c.position == 2);
+      expect(taskMarkers.single.columnId, wedCol.id);
+      // Sanity: discard the unused taskRepo reference warning.
+      expect(taskRepo, isNotNull);
+    });
+
     test('materialize is idempotent — no duplicates', () async {
-      final boardId =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
-      final board2Id =
-          await createWeeklyBoard(DateTime(2026, 3, 30));
+      final boardId = await createWeeklyBoard(DateTime(2026, 3, 23));
+      final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
 
       final task = Task(
@@ -231,35 +281,30 @@ void main() {
 
       // Should only have one task on board 2.
       final tasks = await taskRepo.getByBoard(board2Id);
-      expect(
-        tasks.where((t) => t.title == 'Take meds').length,
-        1,
-      );
+      expect(tasks.where((t) => t.title == 'Take meds').length, 1);
     });
   });
 
   group('End-to-end: tag carry-over', () {
-    test('tags set before making recurring carry to next week',
-        () async {
-      final board1Id =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
-      final board2Id =
-          await createWeeklyBoard(DateTime(2026, 3, 30));
+    test('tags set before making recurring carry to next week', () async {
+      final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
+      final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
       final tagRepo = container.read(tagRepositoryProvider);
       final taskTagRepo = container.read(taskTagRepositoryProvider);
-      final seriesTagRepo =
-          container.read(seriesTagRepositoryProvider);
+      final seriesTagRepo = container.read(seriesTagRepositoryProvider);
 
       // Step 1: Create a tag.
       final tagId = uuid.v4();
-      await tagRepo.create(Tag(
-        id: tagId,
-        name: 'Health',
-        color: 0xFF00FF00,
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await tagRepo.create(
+        Tag(
+          id: tagId,
+          name: 'Health',
+          color: 0xFF00FF00,
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       // Step 2: Create a non-recurring task.
       final task = Task(
@@ -275,33 +320,28 @@ void main() {
       await taskTagRepo.setTagsForTask(task.id, [tagId]);
 
       // Step 4: Make it recurring (simulates onSave flow).
-      final updated = task.copyWith(
-        recurrenceRule: 'FREQ=WEEKLY;BYDAY=MO',
-      );
+      final updated = task.copyWith(recurrenceRule: 'FREQ=WEEKLY;BYDAY=MO');
       await taskRepo.update(updated);
 
       // Step 5: createFromTask (simulates the onSave callback).
       final series = await container
           .read(seriesActionsProvider)
-          .createFromTask(
-            updated,
-            boardWeekStart: DateTime(2026, 3, 23),
-          );
+          .createFromTask(updated, boardWeekStart: DateTime(2026, 3, 23));
 
       // Step 6: Simulate onTagsChanged re-reading the task
       // and syncing to series_tags (as the real code does).
       final reloaded = await taskRepo.getById(task.id);
-      expect(reloaded!.seriesId, series.id,
-          reason: 'seriesId should be persisted by update()');
+      expect(
+        reloaded!.seriesId,
+        series.id,
+        reason: 'seriesId should be persisted by update()',
+      );
 
-      await seriesTagRepo.setTagsForSeries(
-          reloaded.seriesId!, [tagId]);
+      await seriesTagRepo.setTagsForSeries(reloaded.seriesId!, [tagId]);
 
       // Verify series tags are set.
-      final sTags =
-          await seriesTagRepo.getTagsForSeries(series.id);
-      expect(sTags.length, 1,
-          reason: 'Series should have the Health tag');
+      final sTags = await seriesTagRepo.getTagsForSeries(series.id);
+      expect(sTags.length, 1, reason: 'Series should have the Health tag');
 
       // Step 7: Materialize on next week's board.
       final materialized = await container
@@ -309,33 +349,33 @@ void main() {
           .materialize(series: series, boardId: board2Id);
 
       // Step 8: Check the materialized task has the tag.
-      final matTags =
-          await taskTagRepo.getTagsForTask(materialized.id);
-      expect(matTags.length, 1,
-          reason: 'Materialized task should inherit the tag');
+      final matTags = await taskTagRepo.getTagsForTask(materialized.id);
+      expect(
+        matTags.length,
+        1,
+        reason: 'Materialized task should inherit the tag',
+      );
       expect(matTags.first.name, 'Health');
     });
 
-    test('tags set AFTER making recurring still carry over',
-        () async {
-      final board1Id =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
-      final board2Id =
-          await createWeeklyBoard(DateTime(2026, 3, 30));
+    test('tags set AFTER making recurring still carry over', () async {
+      final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
+      final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
       final tagRepo = container.read(tagRepositoryProvider);
       final taskTagRepo = container.read(taskTagRepositoryProvider);
-      final seriesTagRepo =
-          container.read(seriesTagRepositoryProvider);
+      final seriesTagRepo = container.read(seriesTagRepositoryProvider);
 
       final tagId = uuid.v4();
-      await tagRepo.create(Tag(
-        id: tagId,
-        name: 'Chores',
-        color: 0xFFFF0000,
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await tagRepo.create(
+        Tag(
+          id: tagId,
+          name: 'Chores',
+          color: 0xFFFF0000,
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       // Create task already recurring (no tags yet).
       final task = Task(
@@ -350,18 +390,14 @@ void main() {
 
       final series = await container
           .read(seriesActionsProvider)
-          .createFromTask(
-            task,
-            boardWeekStart: DateTime(2026, 3, 23),
-          );
+          .createFromTask(task, boardWeekStart: DateTime(2026, 3, 23));
 
       // NOW add the tag (simulates a later edit).
       await taskTagRepo.setTagsForTask(task.id, [tagId]);
 
       // Simulate onTagsChanged: re-read task, sync to series.
       final reloaded = await taskRepo.getById(task.id);
-      await seriesTagRepo.setTagsForSeries(
-          reloaded!.seriesId!, [tagId]);
+      await seriesTagRepo.setTagsForSeries(reloaded!.seriesId!, [tagId]);
 
       // Materialize on next week.
       final mat = await container
@@ -369,31 +405,33 @@ void main() {
           .materialize(series: series, boardId: board2Id);
 
       final matTags = await taskTagRepo.getTagsForTask(mat.id);
-      expect(matTags.length, 1,
-          reason: 'Tags added after series creation should carry');
+      expect(
+        matTags.length,
+        1,
+        reason: 'Tags added after series creation should carry',
+      );
       expect(matTags.first.name, 'Chores');
     });
 
     test('materialize copies series tags to new task', () async {
-      final board1Id =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
-      final board2Id =
-          await createWeeklyBoard(DateTime(2026, 3, 30));
+      final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
+      final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
       final tagRepo = container.read(tagRepositoryProvider);
       final taskTagRepo = container.read(taskTagRepositoryProvider);
-      final seriesTagRepo =
-          container.read(seriesTagRepositoryProvider);
+      final seriesTagRepo = container.read(seriesTagRepositoryProvider);
 
       // Create tag.
       final tagId = uuid.v4();
-      await tagRepo.create(Tag(
-        id: tagId,
-        name: 'Vital',
-        color: 0xFF0000FF,
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await tagRepo.create(
+        Tag(
+          id: tagId,
+          name: 'Vital',
+          color: 0xFF0000FF,
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       // Create task, make recurring, set tags on task AND series.
       final task = Task(
@@ -409,19 +447,14 @@ void main() {
 
       final series = await container
           .read(seriesActionsProvider)
-          .createFromTask(
-            task,
-            boardWeekStart: DateTime(2026, 3, 23),
-          );
+          .createFromTask(task, boardWeekStart: DateTime(2026, 3, 23));
 
       // Explicitly set series tags (simulates onTagsChanged).
       await seriesTagRepo.setTagsForSeries(series.id, [tagId]);
 
       // Verify series tags exist.
-      final sTags =
-          await seriesTagRepo.getTagsForSeries(series.id);
-      expect(sTags.length, 1,
-          reason: 'Series should have the Vital tag');
+      final sTags = await seriesTagRepo.getTagsForSeries(series.id);
+      expect(sTags.length, 1, reason: 'Series should have the Vital tag');
 
       // Materialize on next week.
       final mat = await container
@@ -430,17 +463,18 @@ void main() {
 
       // The materialized task MUST have the tag.
       final matTags = await taskTagRepo.getTagsForTask(mat.id);
-      expect(matTags.length, 1,
-          reason:
-              'Materialized instance must inherit series tags');
+      expect(
+        matTags.length,
+        1,
+        reason: 'Materialized instance must inherit series tags',
+      );
       expect(matTags.first.name, 'Vital');
     });
   });
 
   group('Interval logic', () {
     test('weekly task appears every week', () async {
-      final boardId =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
+      final boardId = await createWeeklyBoard(DateTime(2026, 3, 23));
       final taskRepo = container.read(taskRepositoryProvider);
 
       final task = Task(
@@ -461,8 +495,8 @@ void main() {
       final week2 = DateTime(2026, 3, 30);
       final week3 = DateTime(2026, 4, 6);
 
-      expect(shouldRecurOnWeek(week1, week2, 1), isTrue);
-      expect(shouldRecurOnWeek(week1, week3, 1), isTrue);
+      expect(shouldRecurOnWeek(week1, week2, 'FREQ=WEEKLY;BYDAY=MO'), isTrue);
+      expect(shouldRecurOnWeek(week1, week3, 'FREQ=WEEKLY;BYDAY=MO'), isTrue);
     });
 
     test('biweekly task skips alternate weeks', () async {
@@ -471,10 +505,11 @@ void main() {
       final week3 = DateTime(2026, 4, 6);
       final week4 = DateTime(2026, 4, 13);
 
-      expect(shouldRecurOnWeek(week1, week1, 2), isTrue);
-      expect(shouldRecurOnWeek(week1, week2, 2), isFalse);
-      expect(shouldRecurOnWeek(week1, week3, 2), isTrue);
-      expect(shouldRecurOnWeek(week1, week4, 2), isFalse);
+      const rrule = 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO';
+      expect(shouldRecurOnWeek(week1, week1, rrule), isTrue);
+      expect(shouldRecurOnWeek(week1, week2, rrule), isFalse);
+      expect(shouldRecurOnWeek(week1, week3, rrule), isTrue);
+      expect(shouldRecurOnWeek(week1, week4, rrule), isFalse);
     });
 
     test('series does not appear before its start date', () async {
@@ -488,8 +523,7 @@ void main() {
 
   group('End series', () {
     test('ending a series prevents future materialization', () async {
-      final boardId =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
+      final boardId = await createWeeklyBoard(DateTime(2026, 3, 23));
       final taskRepo = container.read(taskRepositoryProvider);
       final seriesRepo = container.read(seriesRepositoryProvider);
 
@@ -521,12 +555,9 @@ void main() {
   });
 
   group('Delete series', () {
-    test('deleting series removes all materialized instances',
-        () async {
-      final board1Id =
-          await createWeeklyBoard(DateTime(2026, 3, 23));
-      final board2Id =
-          await createWeeklyBoard(DateTime(2026, 3, 30));
+    test('deleting series removes all materialized instances', () async {
+      final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
+      final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
       final seriesRepo = container.read(seriesRepositoryProvider);
 
@@ -550,9 +581,7 @@ void main() {
           .materialize(series: series, boardId: board2Id);
 
       // Delete the series.
-      await container
-          .read(seriesActionsProvider)
-          .deleteSeries(series.id);
+      await container.read(seriesActionsProvider).deleteSeries(series.id);
 
       // Series should be gone.
       expect(await seriesRepo.getById(series.id), isNull);
@@ -583,14 +612,16 @@ void main() {
       // Place a dot on Monday (position 0).
       final columns = await colRepo.getByBoard(boardId);
       final monCol = columns.firstWhere((c) => c.position == 0);
-      await markerRepo.set(Marker(
-        id: uuid.v4(),
-        taskId: task.id,
-        columnId: monCol.id,
-        boardId: boardId,
-        symbol: MarkerSymbol.dot,
-        updatedAt: DateTime.now(),
-      ));
+      await markerRepo.set(
+        Marker(
+          id: uuid.v4(),
+          taskId: task.id,
+          columnId: monCol.id,
+          boardId: boardId,
+          symbol: MarkerSymbol.dot,
+          updatedAt: DateTime.now(),
+        ),
+      );
 
       // Run auto-fill (simulating past week).
       await container
@@ -603,8 +634,7 @@ void main() {
       expect(marker, isNotNull);
     });
 
-    test('recurring task dots on past days are NOT converted to >',
-        () async {
+    test('recurring task dots on past days are NOT converted to >', () async {
       final monday = DateTime(2026, 3, 16); // past week
       final boardId = await createWeeklyBoard(monday);
       final taskRepo = container.read(taskRepositoryProvider);
@@ -624,14 +654,16 @@ void main() {
 
       final columns = await colRepo.getByBoard(boardId);
       final monCol = columns.firstWhere((c) => c.position == 0);
-      await markerRepo.set(Marker(
-        id: uuid.v4(),
-        taskId: task.id,
-        columnId: monCol.id,
-        boardId: boardId,
-        symbol: MarkerSymbol.dot,
-        updatedAt: DateTime.now(),
-      ));
+      await markerRepo.set(
+        Marker(
+          id: uuid.v4(),
+          taskId: task.id,
+          columnId: monCol.id,
+          boardId: boardId,
+          symbol: MarkerSymbol.dot,
+          updatedAt: DateTime.now(),
+        ),
+      );
 
       await container
           .read(markerActionsProvider)
@@ -644,4 +676,3 @@ void main() {
     });
   });
 }
-

@@ -96,10 +96,7 @@ class BoardRepository {
     return (await query.get()).length;
   }
 
-  Future<Board?> getByPeriodStart(
-    DateTime periodStart,
-    BoardType type,
-  ) async {
+  Future<Board?> getByPeriodStart(DateTime periodStart, BoardType type) async {
     // Stored weekStart is always UTC midnight (#56). Normalize the
     // lookup key the same way so callers passing a local DateTime
     // still match.

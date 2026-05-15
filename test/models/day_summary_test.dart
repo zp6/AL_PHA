@@ -37,22 +37,26 @@ void main() {
     final colRepo = container.read(columnRepositoryProvider);
     final boardId = uuid.v4();
     final now = DateTime.now();
-    await boardRepo.create(Board(
-      id: boardId,
-      name: weekBoardName(weekStart),
-      type: BoardType.weekly,
-      weekStart: weekStart,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    await boardRepo.create(
+      Board(
+        id: boardId,
+        name: weekBoardName(weekStart),
+        type: BoardType.weekly,
+        weekStart: weekStart,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
     for (final col in weeklyColumnDefs()) {
-      await colRepo.create(BoardColumn(
-        id: uuid.v4(),
-        boardId: boardId,
-        label: col.label,
-        position: col.position,
-        type: col.type,
-      ));
+      await colRepo.create(
+        BoardColumn(
+          id: uuid.v4(),
+          boardId: boardId,
+          label: col.label,
+          position: col.position,
+          type: col.type,
+        ),
+      );
     }
     return boardId;
   }
@@ -80,21 +84,36 @@ void main() {
     final tueCol = columns.firstWhere((c) => c.position == 1);
     final wedCol = columns.firstWhere((c) => c.position == 2);
 
-    await markerRepo.set(Marker(
-      id: uuid.v4(), taskId: task.id, columnId: monCol.id,
-      boardId: boardId, symbol: MarkerSymbol.dot,
-      updatedAt: DateTime.now(),
-    ));
-    await markerRepo.set(Marker(
-      id: uuid.v4(), taskId: task.id, columnId: tueCol.id,
-      boardId: boardId, symbol: MarkerSymbol.slash,
-      updatedAt: DateTime.now(),
-    ));
-    await markerRepo.set(Marker(
-      id: uuid.v4(), taskId: task.id, columnId: wedCol.id,
-      boardId: boardId, symbol: MarkerSymbol.x,
-      updatedAt: DateTime.now(),
-    ));
+    await markerRepo.set(
+      Marker(
+        id: uuid.v4(),
+        taskId: task.id,
+        columnId: monCol.id,
+        boardId: boardId,
+        symbol: MarkerSymbol.dot,
+        updatedAt: DateTime.now(),
+      ),
+    );
+    await markerRepo.set(
+      Marker(
+        id: uuid.v4(),
+        taskId: task.id,
+        columnId: tueCol.id,
+        boardId: boardId,
+        symbol: MarkerSymbol.slash,
+        updatedAt: DateTime.now(),
+      ),
+    );
+    await markerRepo.set(
+      Marker(
+        id: uuid.v4(),
+        taskId: task.id,
+        columnId: wedCol.id,
+        boardId: boardId,
+        symbol: MarkerSymbol.x,
+        updatedAt: DateTime.now(),
+      ),
+    );
 
     // Query the day summaries for this week.
     final result = await container.read(
@@ -123,8 +142,7 @@ void main() {
     expect(wedSummary.completionRate, 1.0);
   });
 
-  test('day summaries use board weekStart not query weekStart',
-      () async {
+  test('day summaries use board weekStart not query weekStart', () async {
     // Create a board for Monday March 23.
     final monday = DateTime(2026, 3, 23);
     final boardId = await createWeeklyBoard(monday);
@@ -145,39 +163,42 @@ void main() {
     // Put a dot on position 0 (Monday).
     final columns = await colRepo.getByBoard(boardId);
     final monCol = columns.firstWhere((c) => c.position == 0);
-    await markerRepo.set(Marker(
-      id: uuid.v4(), taskId: task.id, columnId: monCol.id,
-      boardId: boardId, symbol: MarkerSymbol.x,
-      updatedAt: DateTime.now(),
-    ));
+    await markerRepo.set(
+      Marker(
+        id: uuid.v4(),
+        taskId: task.id,
+        columnId: monCol.id,
+        boardId: boardId,
+        symbol: MarkerSymbol.x,
+        updatedAt: DateTime.now(),
+      ),
+    );
 
     // Query for March — the provider computes startOfWeek(March 1).
     // March 1, 2026 is a Sunday, so startOfWeek = Feb 23 (Monday).
     // The board for March 23 should be found and position 0 should
     // map to Monday March 23, not to the query's weekStart.
     final result = await container.read(
-      daySummariesProvider(
-        DateTime(2026, 3, 1),
-        DateTime(2026, 4, 1),
-      ).future,
+      daySummariesProvider(DateTime(2026, 3, 1), DateTime(2026, 4, 1)).future,
     );
 
     // The marker should appear on March 23 (Monday).
     final march23 = result[DateTime(2026, 3, 23)];
-    expect(march23, isNotNull,
-        reason: 'March 23 should have data');
+    expect(march23, isNotNull, reason: 'March 23 should have data');
     expect(march23!.completed, 1);
 
     // March 22 (Sunday, position 6 of previous week) should NOT
     // have the data.
     final march22 = result[DateTime(2026, 3, 22)];
     final has22 = march22 != null && march22.completed > 0;
-    expect(has22, isFalse,
-        reason: 'March 22 should NOT have the completed marker');
+    expect(
+      has22,
+      isFalse,
+      reason: 'March 22 should NOT have the completed marker',
+    );
   });
 
-  test('deferred (>) markers count separately from completed/missed',
-      () async {
+  test('deferred (>) markers count separately from completed/missed', () async {
     // Regression: > used to count as "missed" and turn the day red
     // even though the task was carried forward (likely completed on
     // a later board). It should now count as `deferred` and not
@@ -190,19 +211,27 @@ void main() {
     final colRepo = container.read(columnRepositoryProvider);
 
     final task = Task(
-      id: uuid.v4(), boardId: boardId,
-      title: 'Test', position: 0, createdAt: DateTime.now(),
+      id: uuid.v4(),
+      boardId: boardId,
+      title: 'Test',
+      position: 0,
+      createdAt: DateTime.now(),
     );
     await taskRepo.create(task);
     final columns = await colRepo.getByBoard(boardId);
 
     // Put > on Tuesday (auto-migrated, task done on next week).
     final tueCol = columns.firstWhere((c) => c.position == 1);
-    await markerRepo.set(Marker(
-      id: uuid.v4(), taskId: task.id, columnId: tueCol.id,
-      boardId: boardId, symbol: MarkerSymbol.migratedForward,
-      updatedAt: DateTime.now(),
-    ));
+    await markerRepo.set(
+      Marker(
+        id: uuid.v4(),
+        taskId: task.id,
+        columnId: tueCol.id,
+        boardId: boardId,
+        symbol: MarkerSymbol.migratedForward,
+        updatedAt: DateTime.now(),
+      ),
+    );
 
     final result = await container.read(
       daySummariesProvider(monday, DateTime(2026, 3, 30)).future,
@@ -218,8 +247,7 @@ void main() {
     expect(tue.completionRate, 0);
   });
 
-  test('day summaries correct when board found via ±1 day fallback',
-      () async {
+  test('day summaries correct when board found via ±1 day fallback', () async {
     // Board stored with Monday weekStart, but query uses Sunday.
     final monday = DateTime(2026, 3, 23);
     final boardId = await createWeeklyBoard(monday);
@@ -240,11 +268,16 @@ void main() {
     // Dot on position 0 (Monday in the board's column layout).
     final columns = await colRepo.getByBoard(boardId);
     final monCol = columns.firstWhere((c) => c.position == 0);
-    await markerRepo.set(Marker(
-      id: uuid.v4(), taskId: task.id, columnId: monCol.id,
-      boardId: boardId, symbol: MarkerSymbol.x,
-      updatedAt: DateTime.now(),
-    ));
+    await markerRepo.set(
+      Marker(
+        id: uuid.v4(),
+        taskId: task.id,
+        columnId: monCol.id,
+        boardId: boardId,
+        symbol: MarkerSymbol.x,
+        updatedAt: DateTime.now(),
+      ),
+    );
 
     // Query with Sunday weekStart (March 22). The ±1 fallback
     // finds the Monday board. Position 0 should map to Monday
@@ -256,15 +289,16 @@ void main() {
 
     // March 23 (Monday) should have the completed marker.
     final march23 = result[DateTime(2026, 3, 23)];
-    expect(march23, isNotNull,
-        reason: 'March 23 should have data');
-    expect(march23!.completed, 1,
-        reason: 'Position 0 = Monday = March 23');
+    expect(march23, isNotNull, reason: 'March 23 should have data');
+    expect(march23!.completed, 1, reason: 'Position 0 = Monday = March 23');
 
     // March 22 (Sunday) should NOT have the marker.
     final march22 = result[DateTime(2026, 3, 22)];
     final wrongMapping = march22 != null && march22.completed > 0;
-    expect(wrongMapping, isFalse,
-        reason: 'Position 0 must NOT map to Sunday March 22');
+    expect(
+      wrongMapping,
+      isFalse,
+      reason: 'Position 0 must NOT map to Sunday March 22',
+    );
   });
 }

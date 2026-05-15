@@ -43,100 +43,113 @@ void main() {
     final colRepo = container.read(columnRepositoryProvider);
     final boardId = uuid.v4();
     final now = DateTime.now();
-    await boardRepo.create(Board(
-      id: boardId,
-      name: weekBoardName(weekStart),
-      type: BoardType.weekly,
-      weekStart: weekStart,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    await boardRepo.create(
+      Board(
+        id: boardId,
+        name: weekBoardName(weekStart),
+        type: BoardType.weekly,
+        weekStart: weekStart,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
     for (final col in weeklyColumnDefs()) {
-      await colRepo.create(BoardColumn(
-        id: uuid.v4(),
-        boardId: boardId,
-        label: col.label,
-        position: col.position,
-        type: col.type,
-      ));
+      await colRepo.create(
+        BoardColumn(
+          id: uuid.v4(),
+          boardId: boardId,
+          label: col.label,
+          position: col.position,
+          type: col.type,
+        ),
+      );
     }
     return boardId;
   }
 
-  test('full user flow: create task → tag → recurring → next week has tag',
-      () async {
-    final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
-    final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
+  test(
+    'full user flow: create task → tag → recurring → next week has tag',
+    () async {
+      final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
+      final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
 
-    final taskRepo = container.read(taskRepositoryProvider);
-    final tagRepo = container.read(tagRepositoryProvider);
-    final taskTagRepo = container.read(taskTagRepositoryProvider);
-    final seriesTagRepo = container.read(seriesTagRepositoryProvider);
-    final seriesActions = container.read(seriesActionsProvider);
+      final taskRepo = container.read(taskRepositoryProvider);
+      final tagRepo = container.read(tagRepositoryProvider);
+      final taskTagRepo = container.read(taskTagRepositoryProvider);
+      final seriesTagRepo = container.read(seriesTagRepositoryProvider);
+      final seriesActions = container.read(seriesActionsProvider);
 
-    // 1. Create tag.
-    final tagId = uuid.v4();
-    await tagRepo.create(Tag(
-      id: tagId,
-      name: 'Not dead yet',
-      color: 0xFF00FF00,
-      position: 0,
-      createdAt: DateTime.now(),
-    ));
+      // 1. Create tag.
+      final tagId = uuid.v4();
+      await tagRepo.create(
+        Tag(
+          id: tagId,
+          name: 'Not dead yet',
+          color: 0xFF00FF00,
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
-    // 2. Create task (not yet recurring).
-    final taskId = uuid.v4();
-    final task = Task(
-      id: taskId,
-      boardId: board1Id,
-      title: 'Take meds',
-      position: 0,
-      createdAt: DateTime.now(),
-    );
-    await taskRepo.create(task);
+      // 2. Create task (not yet recurring).
+      final taskId = uuid.v4();
+      final task = Task(
+        id: taskId,
+        boardId: board1Id,
+        title: 'Take meds',
+        position: 0,
+        createdAt: DateTime.now(),
+      );
+      await taskRepo.create(task);
 
-    // 3. Make it recurring (simulates onSave).
-    final updated = task.copyWith(
-      recurrenceRule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU',
-    );
-    await taskRepo.update(updated);
+      // 3. Make it recurring (simulates onSave).
+      final updated = task.copyWith(
+        recurrenceRule: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU',
+      );
+      await taskRepo.update(updated);
 
-    // 4. createFromTask (simulates onSave detecting isRecurring).
-    final series = await seriesActions.createFromTask(
-      updated,
-      boardWeekStart: DateTime(2026, 3, 23),
-    );
+      // 4. createFromTask (simulates onSave detecting isRecurring).
+      final series = await seriesActions.createFromTask(
+        updated,
+        boardWeekStart: DateTime(2026, 3, 23),
+      );
 
-    // 5. Set tags (simulates onTagsChanged AFTER onSave).
-    await taskTagRepo.setTagsForTask(taskId, [tagId]);
+      // 5. Set tags (simulates onTagsChanged AFTER onSave).
+      await taskTagRepo.setTagsForTask(taskId, [tagId]);
 
-    // 6. Re-read task to get seriesId (simulates onTagsChanged logic).
-    final reloaded = await taskRepo.getById(taskId);
-    expect(reloaded!.seriesId, isNotNull,
-        reason: 'Task must have seriesId after createFromTask');
+      // 6. Re-read task to get seriesId (simulates onTagsChanged logic).
+      final reloaded = await taskRepo.getById(taskId);
+      expect(
+        reloaded!.seriesId,
+        isNotNull,
+        reason: 'Task must have seriesId after createFromTask',
+      );
 
-    // 7. Sync tags to series (simulates onTagsChanged).
-    await seriesTagRepo.setTagsForSeries(reloaded.seriesId!, [tagId]);
+      // 7. Sync tags to series (simulates onTagsChanged).
+      await seriesTagRepo.setTagsForSeries(reloaded.seriesId!, [tagId]);
 
-    // Verify series tags are set.
-    final sTags = await seriesTagRepo.getTagsForSeries(series.id);
-    expect(sTags.length, 1, reason: 'Series must have the tag');
+      // Verify series tags are set.
+      final sTags = await seriesTagRepo.getTagsForSeries(series.id);
+      expect(sTags.length, 1, reason: 'Series must have the tag');
 
-    // 8. Materialize on next week (simulates _materializeVirtualInstances).
-    final mat = await seriesActions.materialize(
-      series: series,
-      boardId: board2Id,
-    );
+      // 8. Materialize on next week (simulates _materializeVirtualInstances).
+      final mat = await seriesActions.materialize(
+        series: series,
+        boardId: board2Id,
+      );
 
-    // 9. Check the materialized task has the tag.
-    final matTags = await taskTagRepo.getTagsForTask(mat.id);
-    expect(matTags.length, 1,
-        reason: 'Materialized task on next week MUST have the tag');
-    expect(matTags.first.name, 'Not dead yet');
-  });
+      // 9. Check the materialized task has the tag.
+      final matTags = await taskTagRepo.getTagsForTask(mat.id);
+      expect(
+        matTags.length,
+        1,
+        reason: 'Materialized task on next week MUST have the tag',
+      );
+      expect(matTags.first.name, 'Not dead yet');
+    },
+  );
 
-  test('materialize on board where task already exists without tags',
-      () async {
+  test('materialize on board where task already exists without tags', () async {
     final board1Id = await createWeeklyBoard(DateTime(2026, 3, 23));
     final board2Id = await createWeeklyBoard(DateTime(2026, 3, 30));
 
@@ -148,13 +161,15 @@ void main() {
 
     // Create tag + series.
     final tagId = uuid.v4();
-    await tagRepo.create(Tag(
-      id: tagId,
-      name: 'Health',
-      color: 0xFF0000FF,
-      position: 0,
-      createdAt: DateTime.now(),
-    ));
+    await tagRepo.create(
+      Tag(
+        id: tagId,
+        name: 'Health',
+        color: 0xFF0000FF,
+        position: 0,
+        createdAt: DateTime.now(),
+      ),
+    );
 
     final task = Task(
       id: uuid.v4(),
@@ -194,12 +209,14 @@ void main() {
       boardId: board2Id,
     );
 
-    expect(mat.id, existingTask.id,
-        reason: 'Should return the existing task');
+    expect(mat.id, existingTask.id, reason: 'Should return the existing task');
 
     // THIS IS THE BUG: the existing task has no tags.
     final matTags = await taskTagRepo.getTagsForTask(mat.id);
-    expect(matTags.length, 1,
-        reason: 'Even pre-existing task should get series tags');
+    expect(
+      matTags.length,
+      1,
+      reason: 'Even pre-existing task should get series tags',
+    );
   });
 }

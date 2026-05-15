@@ -25,11 +25,7 @@ void main() {
     bool isLocked = false,
   }) async {
     final container = await tester.pumpApp(
-      SubtaskSection(
-        taskId: taskId,
-        boardId: boardId,
-        isLocked: isLocked,
-      ),
+      SubtaskSection(taskId: taskId, boardId: boardId, isLocked: isLocked),
     );
     await seedBoard(container, board: makeBoard(id: boardId));
     await seedTask(
@@ -47,19 +43,20 @@ void main() {
     bool done = false,
   }) {
     final now = DateTime.now().toUtc();
-    return repo.create(Subtask(
-      id: uuid.v4(),
-      taskId: taskId,
-      title: title,
-      done: done,
-      position: position,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    return repo.create(
+      Subtask(
+        id: uuid.v4(),
+        taskId: taskId,
+        title: title,
+        done: done,
+        position: position,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
   }
 
-  testWidgets('Add subtask via the bottom field creates a row',
-      (tester) async {
+  testWidgets('Add subtask via the bottom field creates a row', (tester) async {
     final container = await pumpSection(tester);
 
     expect(find.text('Add subtask'), findsOneWidget);
@@ -103,8 +100,9 @@ void main() {
     expect(await repo.getByTask(taskId), isEmpty);
   });
 
-  testWidgets('isLocked hides Add field, hides delete, disables checkbox',
-      (tester) async {
+  testWidgets('isLocked hides Add field, hides delete, disables checkbox', (
+    tester,
+  ) async {
     final container = await pumpSection(tester, isLocked: true);
     final repo = container.read(subtaskRepositoryProvider);
     await seedSubtask(repo, title: 'Locked item', position: 0);
@@ -119,8 +117,9 @@ void main() {
     expect(checkbox.onChanged, isNull);
   });
 
-  testWidgets('onToggled callback fires when a subtask is checked',
-      (tester) async {
+  testWidgets('onToggled callback fires when a subtask is checked', (
+    tester,
+  ) async {
     Subtask? toggled;
     final container = await tester.pumpApp(
       SubtaskSection(
@@ -142,32 +141,34 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(toggled, isNotNull);
-    expect(toggled!.done, isTrue,
-        reason: 'callback fires with the post-toggle state, '
-            'driving Phase C auto-progress wiring');
+    expect(
+      toggled!.done,
+      isTrue,
+      reason:
+          'callback fires with the post-toggle state, '
+          'driving Phase C auto-progress wiring',
+    );
   });
 
   group('won\'t-do/cancelled parent locks subtasks', () {
     testWidgets('locked when task.state == wontDo', (tester) async {
       final container = await tester.pumpApp(
-        Builder(builder: (context) {
-          // Locked is determined by the host (task_detail_sheet), so
-          // the section just gets isLocked=true here.
-          return const SubtaskSection(
-            taskId: taskId,
-            boardId: boardId,
-            isLocked: true,
-          );
-        }),
+        Builder(
+          builder: (context) {
+            // Locked is determined by the host (task_detail_sheet), so
+            // the section just gets isLocked=true here.
+            return const SubtaskSection(
+              taskId: taskId,
+              boardId: boardId,
+              isLocked: true,
+            );
+          },
+        ),
       );
       await seedBoard(container, board: makeBoard(id: boardId));
       await seedTask(
         container,
-        task: makeTask(
-          id: taskId,
-          boardId: boardId,
-          state: TaskState.wontDo,
-        ),
+        task: makeTask(id: taskId, boardId: boardId, state: TaskState.wontDo),
       );
       await tester.pumpAndSettle();
       expect(find.text('Add subtask'), findsNothing);
@@ -180,8 +181,9 @@ void main() {
       expect(find.text('Mark task as done'), findsNothing);
     });
 
-    testWidgets('hidden when at least one subtask is unchecked',
-        (tester) async {
+    testWidgets('hidden when at least one subtask is unchecked', (
+      tester,
+    ) async {
       final container = await pumpSection(tester);
       final repo = container.read(subtaskRepositoryProvider);
       await seedSubtask(repo, title: 'a', position: 0, done: true);
@@ -199,8 +201,9 @@ void main() {
       expect(find.text('Mark task as done'), findsOneWidget);
     });
 
-    testWidgets('hidden when isLocked even if all subtasks done',
-        (tester) async {
+    testWidgets('hidden when isLocked even if all subtasks done', (
+      tester,
+    ) async {
       final container = await pumpSection(tester, isLocked: true);
       final repo = container.read(subtaskRepositoryProvider);
       await seedSubtask(repo, title: 'a', position: 0, done: true);
@@ -214,16 +217,11 @@ void main() {
       // startOfWeek(now) so MarkerActions.markTaskDone treats it
       // as current week.
       final container = await tester.pumpApp(
-        const SubtaskSection(
-          taskId: taskId,
-          boardId: boardId,
-        ),
+        const SubtaskSection(taskId: taskId, boardId: boardId),
       );
       await seedBoard(
         container,
-        board: makeBoard(id: boardId).copyWith(
-          weekStart: _startOfThisWeek(),
-        ),
+        board: makeBoard(id: boardId).copyWith(weekStart: _startOfThisWeek()),
       );
       await seedTask(
         container,
@@ -249,13 +247,15 @@ void main() {
       await tester.tap(find.text('Mark task as done'));
       await tester.pumpAndSettle();
 
-      final todayOffset =
-          (DateTime.now().weekday - DateTime.monday + 7) % 7;
+      final todayOffset = (DateTime.now().weekday - DateTime.monday + 7) % 7;
       final marker = await container
           .read(markerRepositoryProvider)
           .get(taskId, 'col-$todayOffset');
-      expect(marker?.symbol, MarkerSymbol.x,
-          reason: 'markTaskDone drops ✓ on today\'s column');
+      expect(
+        marker?.symbol,
+        MarkerSymbol.x,
+        reason: 'markTaskDone drops ✓ on today\'s column',
+      );
     });
   });
 }

@@ -103,18 +103,14 @@ class AuthRepository {
   /// missing).
   static const _migrationFlagKey = 'auth_storage_migrated_to_secure_v1';
 
-  final _userPool = CognitoUserPool(
-    AuthConfig.userPoolId,
-    AuthConfig.clientId,
-  );
+  final _userPool = CognitoUserPool(AuthConfig.userPoolId, AuthConfig.clientId);
 
   final TokenStore _store;
 
   /// Default constructor uses the platform-appropriate store
   /// ([_SecureTokenStore] on iOS / Android, [_PrefsTokenStore] on
   /// macOS). Tests inject a fake via [store].
-  AuthRepository({TokenStore? store})
-      : _store = store ?? _defaultStore();
+  AuthRepository({TokenStore? store}) : _store = store ?? _defaultStore();
 
   // ── Persistence ──────────────────────────────────────
 
@@ -122,18 +118,14 @@ class AuthRepository {
     await _migrateFromSharedPreferencesIfNeeded();
     final json = await _store.read(_tokensKey);
     if (json == null) return null;
-    return AuthTokens.fromJson(
-      jsonDecode(json) as Map<String, dynamic>,
-    );
+    return AuthTokens.fromJson(jsonDecode(json) as Map<String, dynamic>);
   }
 
   Future<AuthUser?> loadUser() async {
     await _migrateFromSharedPreferencesIfNeeded();
     final json = await _store.read(_userKey);
     if (json == null) return null;
-    return AuthUser.fromJson(
-      jsonDecode(json) as Map<String, dynamic>,
-    );
+    return AuthUser.fromJson(jsonDecode(json) as Map<String, dynamic>);
   }
 
   Future<void> saveTokens(AuthTokens tokens) async {
@@ -224,9 +216,7 @@ class AuthRepository {
     await _userPool.signUp(
       email,
       password,
-      userAttributes: [
-        AttributeArg(name: 'email', value: email),
-      ],
+      userAttributes: [AttributeArg(name: 'email', value: email)],
     );
     return email;
   }
@@ -287,12 +277,13 @@ class AuthRepository {
       // UTC at the source so isExpired and JSON round-trip are
       // independent of the host's current TZ. See auth_state.dart
       // for why the persisted format is also UTC milliseconds.
-      expiresAt:
-          DateTime.fromMillisecondsSinceEpoch(expiry * 1000, isUtc: true),
+      expiresAt: DateTime.fromMillisecondsSinceEpoch(
+        expiry * 1000,
+        isUtc: true,
+      ),
     );
 
-    final user = _parseIdToken(idToken) ??
-        AuthUser(userId: '', email: email);
+    final user = _parseIdToken(idToken) ?? AuthUser(userId: '', email: email);
 
     return (tokens: tokens, user: user);
   }

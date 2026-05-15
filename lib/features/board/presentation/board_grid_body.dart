@@ -70,8 +70,11 @@ String _utcTimeToLocal(String utcTime) {
   if (parts.length != 2) return utcTime;
   final now = DateTime.now();
   final utcDt = DateTime.utc(
-    now.year, now.month, now.day,
-    int.parse(parts[0]), int.parse(parts[1]),
+    now.year,
+    now.month,
+    now.day,
+    int.parse(parts[0]),
+    int.parse(parts[1]),
   );
   final local = utcDt.toLocal();
   final h = local.hour;
@@ -168,9 +171,7 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
     // Sweep stale > markers left behind by pre-fix auto-migration:
     // for any task that's now done in this week, convert past >
     // to <. Idempotent.
-    await actions.backfillCompletedMigrations(
-      boardId: widget.boardId,
-    );
+    await actions.backfillCompletedMigrations(boardId: widget.boardId);
     // Auto-materialize virtual series instances so all rows
     // are real tasks with full interactivity (drag, markers).
     await _materializeVirtualInstances();
@@ -191,14 +192,16 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
     }
     final completer = Completer<void>();
     late final ProviderSubscription<
-        ({SyncState status, String? lastError, DateTime? lastSyncTime})> sub;
+      ({SyncState status, String? lastError, DateTime? lastSyncTime})
+    >
+    sub;
     void finish() {
       if (!completer.isCompleted) completer.complete();
       sub.close();
     }
+
     sub = ref.listenManual(syncProvider, (prev, next) {
-      if (next.status == SyncState.synced ||
-          next.status == SyncState.error) {
+      if (next.status == SyncState.synced || next.status == SyncState.error) {
         finish();
       }
     });
@@ -336,9 +339,7 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
       },
       onTagsChanged: (tagIds) async {
         // Always update the task's own tags.
-        await ref
-            .read(tagActionsProvider)
-            .setTagsForTask(task.id, tagIds);
+        await ref.read(tagActionsProvider).setTagsForTask(task.id, tagIds);
         // Re-read the task to get the latest seriesId (it may
         // have been set by createFromTask after the sheet opened).
         final currentTask = await ref
@@ -346,8 +347,7 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
             .getById(task.id);
         final sid = currentTask?.seriesId;
         if (sid != null) {
-          final seriesTagRepo =
-              ref.read(seriesTagRepositoryProvider);
+          final seriesTagRepo = ref.read(seriesTagRepositoryProvider);
           await seriesTagRepo.setTagsForSeries(sid, tagIds);
         }
       },
@@ -440,16 +440,16 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
               }
               await ref.read(taskActionsProvider).wontDo(task.id);
               if (ref.read(authProvider).user != null) {
-          ref.read(syncProvider.notifier).scheduleSyncAfterWrite();
-        }
+                ref.read(syncProvider.notifier).scheduleSyncAfterWrite();
+              }
             },
       onReopen:
           (task.state == TaskState.wontDo || task.state == TaskState.cancelled)
           ? () async {
               await ref.read(taskActionsProvider).reopen(task.id);
               if (ref.read(authProvider).user != null) {
-          ref.read(syncProvider.notifier).scheduleSyncAfterWrite();
-        }
+                ref.read(syncProvider.notifier).scheduleSyncAfterWrite();
+              }
             }
           : null,
     );
@@ -506,9 +506,9 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
     // the current board's week, so this is per-board, not static.
     final firstDay = ref.read(preferencesProvider).firstDayOfWeek;
     final boardData = ref.read(boardProvider(widget.boardId)).valueOrNull;
-    final weekStart = boardData?.weekStart ??
-        startOfWeek(boardData?.createdAt ?? DateTime.now(),
-            firstDay: firstDay);
+    final weekStart =
+        boardData?.weekStart ??
+        startOfWeek(boardData?.createdAt ?? DateTime.now(), firstDay: firstDay);
     final days = scheduledDaysForWeek(
       task.recurrenceRule,
       weekStart,
@@ -599,8 +599,8 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
           ),
         );
     if (ref.read(authProvider).user != null) {
-          ref.read(syncProvider.notifier).scheduleSyncAfterWrite();
-        }
+      ref.read(syncProvider.notifier).scheduleSyncAfterWrite();
+    }
   }
 
   // ----------------------------------------------------------
@@ -933,9 +933,9 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
                               if (col.type == ColumnType.date) {
                                 final ws = _boardWeekStart();
                                 if (ws != null) {
-                                  final firstDay = ref.read(
-                                    preferencesProvider,
-                                  ).firstDayOfWeek;
+                                  final firstDay = ref
+                                      .read(preferencesProvider)
+                                      .firstDayOfWeek;
                                   final displayStart = startOfWeek(
                                     ws,
                                     firstDay: firstDay,
@@ -947,10 +947,7 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
                                   );
                                 }
                               }
-                              return ColumnHeader(
-                                column: col,
-                                date: date,
-                              );
+                              return ColumnHeader(column: col, date: date);
                             }),
                             VerticalDivider(
                               width: 1,
@@ -1248,8 +1245,9 @@ class ColumnHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final labelStyle = theme.textTheme.labelSmall
-        ?.copyWith(fontWeight: FontWeight.w600);
+    final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      fontWeight: FontWeight.w600,
+    );
 
     if (date != null && column.type == ColumnType.date) {
       return SizedBox(
@@ -1267,8 +1265,7 @@ class ColumnHeader extends StatelessWidget {
               '${date!.day}',
               style: theme.textTheme.labelSmall?.copyWith(
                 fontSize: 9,
-                color: theme.colorScheme.onSurface
-                    .withValues(alpha: 0.5),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
               ),
             ),
           ],
@@ -1661,10 +1658,7 @@ class _NewTaskField extends StatefulWidget {
   final TextEditingController controller;
   final ValueChanged<String> onSubmitted;
 
-  const _NewTaskField({
-    required this.controller,
-    required this.onSubmitted,
-  });
+  const _NewTaskField({required this.controller, required this.onSubmitted});
 
   @override
   State<_NewTaskField> createState() => _NewTaskFieldState();
@@ -1693,9 +1687,7 @@ class _NewTaskFieldState extends State<_NewTaskField> {
   void _onFocusChange() {
     if (!_focusNode.hasFocus) return;
     final text = widget.controller.text;
-    widget.controller.selection = TextSelection.collapsed(
-      offset: text.length,
-    );
+    widget.controller.selection = TextSelection.collapsed(offset: text.length);
   }
 
   @override

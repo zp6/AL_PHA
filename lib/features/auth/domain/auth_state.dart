@@ -29,8 +29,7 @@ class _UtcEpochConverter implements JsonConverter<DateTime, Object> {
   }
 
   @override
-  Object toJson(DateTime value) =>
-      value.toUtc().millisecondsSinceEpoch;
+  Object toJson(DateTime value) => value.toUtc().millisecondsSinceEpoch;
 }
 
 @freezed
@@ -52,10 +51,8 @@ abstract class AuthTokens with _$AuthTokens {
 
 @freezed
 abstract class AuthUser with _$AuthUser {
-  const factory AuthUser({
-    required String userId,
-    required String email,
-  }) = _AuthUser;
+  const factory AuthUser({required String userId, required String email}) =
+      _AuthUser;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) =>
       _$AuthUserFromJson(json);

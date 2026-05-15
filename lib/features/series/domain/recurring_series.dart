@@ -17,6 +17,7 @@ abstract class RecurringSeries with _$RecurringSeries {
     String? scheduledTime,
     required DateTime createdAt,
     DateTime? endedAt,
+
     /// JSON-encoded list of {title, position} that materialization
     /// spawns into each new instance's subtasks (#80). Default '[]'
     /// for series without subtasks.

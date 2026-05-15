@@ -25,7 +25,9 @@ class SubtaskRepository {
   }
 
   Future<Subtask> create(Subtask subtask) async {
-    await _db.into(_db.subtasks).insert(
+    await _db
+        .into(_db.subtasks)
+        .insert(
           SubtasksCompanion.insert(
             id: subtask.id,
             taskId: subtask.taskId,
@@ -40,8 +42,9 @@ class SubtaskRepository {
   }
 
   Future<Subtask> update(Subtask subtask) async {
-    await (_db.update(_db.subtasks)..where((s) => s.id.equals(subtask.id)))
-        .write(
+    await (_db.update(
+      _db.subtasks,
+    )..where((s) => s.id.equals(subtask.id))).write(
       SubtasksCompanion(
         title: Value(subtask.title),
         done: Value(subtask.done),
@@ -68,8 +71,9 @@ class SubtaskRepository {
         await tombs.record('subtasks', s.id);
       }
     }
-    await (_db.delete(_db.subtasks)..where((s) => s.taskId.equals(taskId)))
-        .go();
+    await (_db.delete(
+      _db.subtasks,
+    )..where((s) => s.taskId.equals(taskId))).go();
   }
 
   Future<List<Subtask>> getByTask(String taskId) async {
@@ -83,9 +87,7 @@ class SubtaskRepository {
     final query = _db.select(_db.subtasks)
       ..where((s) => s.taskId.equals(taskId))
       ..orderBy([(s) => OrderingTerm.asc(s.position)]);
-    return query
-        .watch()
-        .map((rows) => rows.map(_rowToSubtask).toList());
+    return query.watch().map((rows) => rows.map(_rowToSubtask).toList());
   }
 
   /// Reorder all subtasks of a task to match [orderedIds]. Bumps
@@ -95,13 +97,12 @@ class SubtaskRepository {
     final now = DateTime.now().toUtc();
     await _db.transaction(() async {
       for (var i = 0; i < orderedIds.length; i++) {
-        await (_db.update(_db.subtasks)
-              ..where((s) =>
-                  s.id.equals(orderedIds[i]) & s.taskId.equals(taskId)))
-            .write(SubtasksCompanion(
-          position: Value(i),
-          updatedAt: Value(now),
-        ));
+        await (_db.update(_db.subtasks)..where(
+              (s) => s.id.equals(orderedIds[i]) & s.taskId.equals(taskId),
+            ))
+            .write(
+              SubtasksCompanion(position: Value(i), updatedAt: Value(now)),
+            );
       }
     });
   }

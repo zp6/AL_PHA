@@ -1,12 +1,14 @@
 import 'package:drift/drift.dart';
+import 'package:planyr/features/sync/data/tombstone_repository.dart';
 import 'package:planyr/shared/database.dart';
 import 'package:planyr/features/column/domain/board_column.dart';
 import 'package:planyr/features/column/domain/column_type.dart';
 
 class ColumnRepository {
   final PlanyrDatabase _db;
+  final TombstoneRepository? _tombstones;
 
-  ColumnRepository(this._db);
+  ColumnRepository(this._db, [this._tombstones]);
 
   BoardColumn _rowToColumn(dynamic row) {
     return BoardColumn(
@@ -65,6 +67,7 @@ class ColumnRepository {
 
   Future<void> delete(String id) async {
     await (_db.delete(_db.boardColumns)..where((c) => c.id.equals(id))).go();
+    await _tombstones?.record('board_columns', id);
   }
 
   Future<int> getNextPosition(String boardId) async {

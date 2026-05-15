@@ -12,8 +12,7 @@ void main() {
     late List<ParsedEvent> events;
 
     setUpAll(() {
-      final ics = File('test/fixtures/event_with_tzid.ics')
-          .readAsStringSync();
+      final ics = File('test/fixtures/event_with_tzid.ics').readAsStringSync();
       events = parseICalString(ics);
     });
 
@@ -46,9 +45,9 @@ void main() {
     late List<ParsedEvent> events;
 
     setUpAll(() {
-      final ics =
-          File('test/fixtures/event_with_x_wr_timezone.ics')
-              .readAsStringSync();
+      final ics = File(
+        'test/fixtures/event_with_x_wr_timezone.ics',
+      ).readAsStringSync();
       events = parseICalString(ics);
     });
 

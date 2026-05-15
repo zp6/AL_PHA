@@ -38,36 +38,52 @@ void main() {
     required String symbol,
     required DateTime markerUpdatedAt,
   }) async {
-    await db.into(db.boards).insert(BoardsCompanion.insert(
-          id: boardId,
-          name: 'Test',
-          type: 'weekly',
-          createdAt: DateTime.utc(2026, 4, 20),
-          updatedAt: DateTime.utc(2026, 4, 20),
-          weekStart: Value(DateTime.utc(2026, 4, 20)),
-        ));
-    await db.into(db.boardColumns).insert(BoardColumnsCompanion.insert(
-          id: columnId,
-          boardId: boardId,
-          label: 'M',
-          position: 0,
-          type: const Value('date'),
-        ));
-    await db.into(db.tasks).insert(TasksCompanion.insert(
-          id: taskId,
-          boardId: boardId,
-          title: 'Take meds',
-          position: 0,
-          createdAt: DateTime.utc(2026, 4, 20),
-        ));
-    await db.into(db.markers).insert(MarkersCompanion.insert(
-          id: markerId,
-          taskId: taskId,
-          columnId: columnId,
-          boardId: boardId,
-          symbol: symbol,
-          updatedAt: markerUpdatedAt,
-        ));
+    await db
+        .into(db.boards)
+        .insert(
+          BoardsCompanion.insert(
+            id: boardId,
+            name: 'Test',
+            type: 'weekly',
+            createdAt: DateTime.utc(2026, 4, 20),
+            updatedAt: DateTime.utc(2026, 4, 20),
+            weekStart: Value(DateTime.utc(2026, 4, 20)),
+          ),
+        );
+    await db
+        .into(db.boardColumns)
+        .insert(
+          BoardColumnsCompanion.insert(
+            id: columnId,
+            boardId: boardId,
+            label: 'M',
+            position: 0,
+            type: const Value('date'),
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: taskId,
+            boardId: boardId,
+            title: 'Take meds',
+            position: 0,
+            createdAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
+    await db
+        .into(db.markers)
+        .insert(
+          MarkersCompanion.insert(
+            id: markerId,
+            taskId: taskId,
+            columnId: columnId,
+            boardId: boardId,
+            symbol: symbol,
+            updatedAt: markerUpdatedAt,
+          ),
+        );
   }
 
   // ── The core regression ─────────────────────────────────
@@ -95,26 +111,31 @@ void main() {
     );
 
     await applier.apply([
-      change(table: 'markers', data: {
-        'id': markerId,
-        'task_id': taskId,
-        'column_id': columnId,
-        'board_id': boardId,
-        'symbol': 'slash',
-        'updated_at': cloudTs.toIso8601String(),
-      }),
+      change(
+        table: 'markers',
+        data: {
+          'id': markerId,
+          'task_id': taskId,
+          'column_id': columnId,
+          'board_id': boardId,
+          'symbol': 'slash',
+          'updated_at': cloudTs.toIso8601String(),
+        },
+      ),
     ]);
 
-    final m = await (db.select(db.markers)
-          ..where((m) => m.id.equals(markerId)))
-        .getSingle();
-    expect(m.symbol, 'slash',
-        reason: 'cloud has newer updated_at, must overwrite local');
+    final m = await (db.select(
+      db.markers,
+    )..where((m) => m.id.equals(markerId))).getSingle();
+    expect(
+      m.symbol,
+      'slash',
+      reason: 'cloud has newer updated_at, must overwrite local',
+    );
     expect(m.updatedAt.toUtc(), cloudTs);
   });
 
-  test('cloud-older marker is IGNORED (local has unsynced edit)',
-      () async {
+  test('cloud-older marker is IGNORED (local has unsynced edit)', () async {
     // Reverse case: local has a fresher write than cloud. LWW keeps
     // local; the eventual push will propagate it to the server.
     const boardId = 'board-1';
@@ -134,19 +155,22 @@ void main() {
     );
 
     await applier.apply([
-      change(table: 'markers', data: {
-        'id': markerId,
-        'task_id': taskId,
-        'column_id': columnId,
-        'board_id': boardId,
-        'symbol': 'dot',
-        'updated_at': cloudTs.toIso8601String(),
-      }),
+      change(
+        table: 'markers',
+        data: {
+          'id': markerId,
+          'task_id': taskId,
+          'column_id': columnId,
+          'board_id': boardId,
+          'symbol': 'dot',
+          'updated_at': cloudTs.toIso8601String(),
+        },
+      ),
     ]);
 
-    final m = await (db.select(db.markers)
-          ..where((m) => m.id.equals(markerId)))
-        .getSingle();
+    final m = await (db.select(
+      db.markers,
+    )..where((m) => m.id.equals(markerId))).getSingle();
     expect(m.symbol, 'x', reason: 'local is newer, cloud must be skipped');
     expect(m.updatedAt.toUtc(), localTs);
   });
@@ -158,28 +182,51 @@ void main() {
     const markerId = 'marker-new';
 
     // Same setup as above but without the marker.
-    await db.into(db.boards).insert(BoardsCompanion.insert(
-          id: boardId, name: 'Test', type: 'weekly',
-          createdAt: DateTime.utc(2026, 4, 20),
-          updatedAt: DateTime.utc(2026, 4, 20),
-        ));
-    await db.into(db.boardColumns).insert(BoardColumnsCompanion.insert(
-          id: columnId, boardId: boardId, label: 'M', position: 0,
-        ));
-    await db.into(db.tasks).insert(TasksCompanion.insert(
-          id: taskId, boardId: boardId, title: 't', position: 0,
-          createdAt: DateTime.utc(2026, 4, 20),
-        ));
+    await db
+        .into(db.boards)
+        .insert(
+          BoardsCompanion.insert(
+            id: boardId,
+            name: 'Test',
+            type: 'weekly',
+            createdAt: DateTime.utc(2026, 4, 20),
+            updatedAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
+    await db
+        .into(db.boardColumns)
+        .insert(
+          BoardColumnsCompanion.insert(
+            id: columnId,
+            boardId: boardId,
+            label: 'M',
+            position: 0,
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: taskId,
+            boardId: boardId,
+            title: 't',
+            position: 0,
+            createdAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
 
     await applier.apply([
-      change(table: 'markers', data: {
-        'id': markerId,
-        'task_id': taskId,
-        'column_id': columnId,
-        'board_id': boardId,
-        'symbol': 'slash',
-        'updated_at': DateTime.utc(2026, 4, 27).toIso8601String(),
-      }),
+      change(
+        table: 'markers',
+        data: {
+          'id': markerId,
+          'task_id': taskId,
+          'column_id': columnId,
+          'board_id': boardId,
+          'symbol': 'slash',
+          'updated_at': DateTime.utc(2026, 4, 27).toIso8601String(),
+        },
+      ),
     ]);
 
     final all = await db.select(db.markers).get();
@@ -194,17 +241,16 @@ void main() {
     const columnId = 'col-1';
     const markerId = 'marker-1';
     await seedBoardWithMarker(
-      boardId: boardId, taskId: taskId, columnId: columnId,
-      markerId: markerId, symbol: 'x',
+      boardId: boardId,
+      taskId: taskId,
+      columnId: columnId,
+      markerId: markerId,
+      symbol: 'x',
       markerUpdatedAt: DateTime.utc(2026, 4, 26),
     );
 
     await applier.apply([
-      change(
-        table: 'markers',
-        deleted: true,
-        data: {'id': markerId},
-      ),
+      change(table: 'markers', deleted: true, data: {'id': markerId}),
     ]);
 
     final remaining = await db.select(db.markers).get();
@@ -219,33 +265,41 @@ void main() {
     const columnId = 'col-1';
     const markerId = 'marker-1';
     await seedBoardWithMarker(
-      boardId: boardId, taskId: taskId, columnId: columnId,
-      markerId: markerId, symbol: 'dot',
+      boardId: boardId,
+      taskId: taskId,
+      columnId: columnId,
+      markerId: markerId,
+      symbol: 'dot',
       markerUpdatedAt: DateTime.utc(2026, 4, 26),
     );
 
     final symbols = <String>[];
-    final sub = (db.select(db.markers)
-          ..where((m) => m.id.equals(markerId)))
+    final sub = (db.select(db.markers)..where((m) => m.id.equals(markerId)))
         .watchSingle()
         .listen((row) => symbols.add(row.symbol));
     await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(symbols.last, 'dot');
 
     await applier.apply([
-      change(table: 'markers', data: {
-        'id': markerId,
-        'task_id': taskId,
-        'column_id': columnId,
-        'board_id': boardId,
-        'symbol': 'slash',
-        'updated_at': DateTime.utc(2026, 4, 27).toIso8601String(),
-      }),
+      change(
+        table: 'markers',
+        data: {
+          'id': markerId,
+          'task_id': taskId,
+          'column_id': columnId,
+          'board_id': boardId,
+          'symbol': 'slash',
+          'updated_at': DateTime.utc(2026, 4, 27).toIso8601String(),
+        },
+      ),
     ]);
     await Future<void>.delayed(const Duration(milliseconds: 5));
 
-    expect(symbols.last, 'slash',
-        reason: 'apply must call notifyUpdates so the UI rebuilds');
+    expect(
+      symbols.last,
+      'slash',
+      reason: 'apply must call notifyUpdates so the UI rebuilds',
+    );
     await sub.cancel();
   });
 
@@ -259,58 +313,82 @@ void main() {
       required String columnId,
       required String tagId,
     }) async {
-      await db.into(db.boards).insert(BoardsCompanion.insert(
-            id: boardId,
-            name: 'wk',
-            type: 'weekly',
-            createdAt: DateTime.utc(2026, 5, 18),
-            updatedAt: DateTime.utc(2026, 5, 18),
-            weekStart: Value(DateTime.utc(2026, 5, 18)),
-          ));
-      await db.into(db.boardColumns).insert(BoardColumnsCompanion.insert(
-            id: columnId,
-            boardId: boardId,
-            label: 'M',
-            position: 0,
-            type: const Value('date'),
-          ));
-      await db.into(db.tasks).insert(TasksCompanion.insert(
-            id: taskId,
-            boardId: boardId,
-            title: 'Take out trash',
-            position: 0,
-            createdAt: DateTime.utc(2026, 5, 18, 7),
-            seriesId: Value(seriesId),
-          ));
-      await db.into(db.markers).insert(MarkersCompanion.insert(
-            id: markerId,
-            taskId: taskId,
-            columnId: columnId,
-            boardId: boardId,
-            symbol: 'dot',
-            updatedAt: DateTime.utc(2026, 5, 18, 7),
-          ));
-      await db.into(db.subtasks).insert(SubtasksCompanion.insert(
-            id: subtaskId,
-            taskId: taskId,
-            title: 'bins to curb',
-            done: const Value(false),
-            position: 0,
-            createdAt: DateTime.utc(2026, 5, 18, 7),
-            updatedAt: DateTime.utc(2026, 5, 18, 7),
-          ));
-      await db.into(db.tags).insert(TagsCompanion.insert(
-            id: tagId,
-            name: 'Home',
-            color: 0,
-            position: 0,
-            createdAt: DateTime.utc(2026, 5, 18, 7),
-          ));
-      await db.into(db.taskTags).insert(TaskTagsCompanion.insert(
-            taskId: taskId,
-            tagId: tagId,
-            slot: 0,
-          ));
+      await db
+          .into(db.boards)
+          .insert(
+            BoardsCompanion.insert(
+              id: boardId,
+              name: 'wk',
+              type: 'weekly',
+              createdAt: DateTime.utc(2026, 5, 18),
+              updatedAt: DateTime.utc(2026, 5, 18),
+              weekStart: Value(DateTime.utc(2026, 5, 18)),
+            ),
+          );
+      await db
+          .into(db.boardColumns)
+          .insert(
+            BoardColumnsCompanion.insert(
+              id: columnId,
+              boardId: boardId,
+              label: 'M',
+              position: 0,
+              type: const Value('date'),
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: taskId,
+              boardId: boardId,
+              title: 'Take out trash',
+              position: 0,
+              createdAt: DateTime.utc(2026, 5, 18, 7),
+              seriesId: Value(seriesId),
+            ),
+          );
+      await db
+          .into(db.markers)
+          .insert(
+            MarkersCompanion.insert(
+              id: markerId,
+              taskId: taskId,
+              columnId: columnId,
+              boardId: boardId,
+              symbol: 'dot',
+              updatedAt: DateTime.utc(2026, 5, 18, 7),
+            ),
+          );
+      await db
+          .into(db.subtasks)
+          .insert(
+            SubtasksCompanion.insert(
+              id: subtaskId,
+              taskId: taskId,
+              title: 'bins to curb',
+              done: const Value(false),
+              position: 0,
+              createdAt: DateTime.utc(2026, 5, 18, 7),
+              updatedAt: DateTime.utc(2026, 5, 18, 7),
+            ),
+          );
+      await db
+          .into(db.tags)
+          .insert(
+            TagsCompanion.insert(
+              id: tagId,
+              name: 'Home',
+              color: 0,
+              position: 0,
+              createdAt: DateTime.utc(2026, 5, 18, 7),
+            ),
+          );
+      await db
+          .into(db.taskTags)
+          .insert(
+            TaskTagsCompanion.insert(taskId: taskId, tagId: tagId, slot: 0),
+          );
     }
 
     test('pulled canonical task replaces local stale task with the '
@@ -343,33 +421,43 @@ void main() {
       );
 
       await applier.apply([
-        change(table: 'tasks', data: {
-          'id': cloudTaskId,
-          'board_id': boardId,
-          'title': 'Take out trash',
-          'description': '',
-          'state': 'open',
-          'priority': 0,
-          'position': 0,
-          'created_at': '2026-05-18T06:00:00+00:00',
-          'updated_at': '2026-05-18T08:00:00+00:00',
-          'is_event': false,
-          'series_id': seriesId,
-        }),
+        change(
+          table: 'tasks',
+          data: {
+            'id': cloudTaskId,
+            'board_id': boardId,
+            'title': 'Take out trash',
+            'description': '',
+            'state': 'open',
+            'priority': 0,
+            'position': 0,
+            'created_at': '2026-05-18T06:00:00+00:00',
+            'updated_at': '2026-05-18T08:00:00+00:00',
+            'is_event': false,
+            'series_id': seriesId,
+          },
+        ),
       ]);
 
       // Exactly one task survives — the canonical from cloud.
       final tasks = await db.select(db.tasks).get();
-      expect(tasks.map((t) => t.id).toList(), [cloudTaskId],
-          reason: 'local stale duplicate must be replaced by the '
-              'cloud canonical');
+      expect(
+        tasks.map((t) => t.id).toList(),
+        [cloudTaskId],
+        reason:
+            'local stale duplicate must be replaced by the '
+            'cloud canonical',
+      );
 
       // Marker was re-FK'd to the cloud uuid (children migrate, not
       // get destroyed).
       final markers = await db.select(db.markers).get();
       expect(markers, hasLength(1));
-      expect(markers.first.taskId, cloudTaskId,
-          reason: 'children must follow the task to its new uuid');
+      expect(
+        markers.first.taskId,
+        cloudTaskId,
+        reason: 'children must follow the task to its new uuid',
+      );
 
       // Subtask too.
       final subs = await db.select(db.subtasks).get();
@@ -389,40 +477,54 @@ void main() {
       // row. Otherwise every regular task on a board would collapse
       // into one.
       const boardId = 'board-1';
-      await db.into(db.boards).insert(BoardsCompanion.insert(
-            id: boardId, name: 't', type: 'weekly',
-            createdAt: DateTime.utc(2026, 5, 18),
-            updatedAt: DateTime.utc(2026, 5, 18),
-          ));
-      await db.into(db.tasks).insert(TasksCompanion.insert(
-            id: 'plain-A',
-            boardId: boardId,
-            title: 'A',
-            position: 0,
-            createdAt: DateTime.utc(2026, 5, 18),
-          ));
+      await db
+          .into(db.boards)
+          .insert(
+            BoardsCompanion.insert(
+              id: boardId,
+              name: 't',
+              type: 'weekly',
+              createdAt: DateTime.utc(2026, 5, 18),
+              updatedAt: DateTime.utc(2026, 5, 18),
+            ),
+          );
+      await db
+          .into(db.tasks)
+          .insert(
+            TasksCompanion.insert(
+              id: 'plain-A',
+              boardId: boardId,
+              title: 'A',
+              position: 0,
+              createdAt: DateTime.utc(2026, 5, 18),
+            ),
+          );
 
       await applier.apply([
-        change(table: 'tasks', data: {
-          'id': 'plain-B',
-          'board_id': boardId,
-          'title': 'B',
-          'description': '',
-          'state': 'open',
-          'priority': 0,
-          'position': 1,
-          'created_at': '2026-05-18T08:00:00+00:00',
-          'updated_at': '2026-05-18T08:00:00+00:00',
-          'is_event': false,
-          // No series_id — must NOT trigger dedup.
-        }),
+        change(
+          table: 'tasks',
+          data: {
+            'id': 'plain-B',
+            'board_id': boardId,
+            'title': 'B',
+            'description': '',
+            'state': 'open',
+            'priority': 0,
+            'position': 1,
+            'created_at': '2026-05-18T08:00:00+00:00',
+            'updated_at': '2026-05-18T08:00:00+00:00',
+            'is_event': false,
+            // No series_id — must NOT trigger dedup.
+          },
+        ),
       ]);
 
       final tasks = await db.select(db.tasks).get();
       expect(
         tasks.map((t) => t.id).toSet(),
         {'plain-A', 'plain-B'},
-        reason: 'two non-series tasks on the same board must both '
+        reason:
+            'two non-series tasks on the same board must both '
             'survive — dedup only applies when series_id is set',
       );
     });
@@ -446,19 +548,22 @@ void main() {
       );
 
       await applier.apply([
-        change(table: 'tasks', data: {
-          'id': taskId, // same uuid
-          'board_id': boardId,
-          'title': 'Renamed by cloud',
-          'description': '',
-          'state': 'open',
-          'priority': 0,
-          'position': 0,
-          'created_at': '2026-05-18T07:00:00+00:00',
-          'updated_at': '2026-05-18T09:00:00+00:00',
-          'is_event': false,
-          'series_id': seriesId,
-        }),
+        change(
+          table: 'tasks',
+          data: {
+            'id': taskId, // same uuid
+            'board_id': boardId,
+            'title': 'Renamed by cloud',
+            'description': '',
+            'state': 'open',
+            'priority': 0,
+            'position': 0,
+            'created_at': '2026-05-18T07:00:00+00:00',
+            'updated_at': '2026-05-18T09:00:00+00:00',
+            'is_event': false,
+            'series_id': seriesId,
+          },
+        ),
       ]);
 
       final tasks = await db.select(db.tasks).get();
@@ -468,8 +573,7 @@ void main() {
     });
   });
 
-  test('junction tables (task_tags) overwrite slot from cloud',
-      () async {
+  test('junction tables (task_tags) overwrite slot from cloud', () async {
     // Junction tables have no per-row timestamp; the cloud wins
     // unconditionally. Without the fix, INSERT OR IGNORE would have
     // dropped cloud's slot change.
@@ -477,34 +581,61 @@ void main() {
     const tagId = 'tag-1';
     const boardId = 'board-1';
 
-    await db.into(db.boards).insert(BoardsCompanion.insert(
-          id: boardId, name: 't', type: 'weekly',
-          createdAt: DateTime.utc(2026, 4, 20),
-          updatedAt: DateTime.utc(2026, 4, 20),
-        ));
-    await db.into(db.tasks).insert(TasksCompanion.insert(
-          id: taskId, boardId: boardId, title: 't', position: 0,
-          createdAt: DateTime.utc(2026, 4, 20),
-        ));
-    await db.into(db.tags).insert(TagsCompanion.insert(
-          id: tagId, name: 'Home', color: 0, position: 0,
-          createdAt: DateTime.utc(2026, 4, 20),
-        ));
-    await db.into(db.taskTags).insert(TaskTagsCompanion.insert(
-          taskId: taskId, tagId: tagId, slot: 0,
-        ));
+    await db
+        .into(db.boards)
+        .insert(
+          BoardsCompanion.insert(
+            id: boardId,
+            name: 't',
+            type: 'weekly',
+            createdAt: DateTime.utc(2026, 4, 20),
+            updatedAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: taskId,
+            boardId: boardId,
+            title: 't',
+            position: 0,
+            createdAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
+    await db
+        .into(db.tags)
+        .insert(
+          TagsCompanion.insert(
+            id: tagId,
+            name: 'Home',
+            color: 0,
+            position: 0,
+            createdAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
+    await db
+        .into(db.taskTags)
+        .insert(
+          TaskTagsCompanion.insert(taskId: taskId, tagId: tagId, slot: 0),
+        );
 
     await applier.apply([
-      change(table: 'task_tags', data: {
-        'task_id': taskId, 'tag_id': tagId, 'slot': 2,
-      }),
+      change(
+        table: 'task_tags',
+        data: {'task_id': taskId, 'tag_id': tagId, 'slot': 2},
+      ),
     ]);
 
-    final row = await (db.select(db.taskTags)
-          ..where((tt) => tt.taskId.equals(taskId)
-              & tt.tagId.equals(tagId)))
-        .getSingle();
-    expect(row.slot, 2,
-        reason: 'junction tables should always take cloud slot');
+    final row =
+        await (db.select(
+              db.taskTags,
+            )..where((tt) => tt.taskId.equals(taskId) & tt.tagId.equals(tagId)))
+            .getSingle();
+    expect(
+      row.slot,
+      2,
+      reason: 'junction tables should always take cloud slot',
+    );
   });
 }

@@ -27,7 +27,7 @@ final authRepositoryProvider = Provider<AuthRepository>.internal(
 @Deprecated('Will be removed in 3.0. Use Ref instead')
 // ignore: unused_element
 typedef AuthRepositoryRef = ProviderRef<AuthRepository>;
-String _$authHash() => r'8cdd7ff3d8c181b0afeb495b8dc266525ebfa14a';
+String _$authHash() => r'bae58626d0a2fcfb08f5c15de6612be23d12ad40';
 
 /// See also [Auth].
 @ProviderFor(Auth)

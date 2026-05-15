@@ -6,7 +6,7 @@ part of 'day_summary_provider.dart';
 // RiverpodGenerator
 // **************************************************************************
 
-String _$daySummariesHash() => r'4e8ee29f11a06301e7e62158d56eb8389e980ba4';
+String _$daySummariesHash() => r'1de100f4737b25d5951b62c1e2ff03b75a725c6f';
 
 /// Copied from Dart SDK
 class _SystemHash {

@@ -41,21 +41,25 @@ void main() {
   Future<String> createBoard() async {
     final boardId = uuid.v4();
     final now = DateTime.now().toUtc();
-    await container.read(boardRepositoryProvider).create(Board(
-          id: boardId,
-          name: weekBoardName(DateTime(2026, 3, 23)),
-          type: BoardType.weekly,
-          weekStart: DateTime(2026, 3, 23),
-          createdAt: now,
-          updatedAt: now,
-        ));
+    await container
+        .read(boardRepositoryProvider)
+        .create(
+          Board(
+            id: boardId,
+            name: weekBoardName(DateTime(2026, 3, 23)),
+            type: BoardType.weekly,
+            weekStart: DateTime(2026, 3, 23),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
     return boardId;
   }
 
   Future<DateTime?> readTaskUpdatedAt(String taskId) async {
-    final row = await (db.select(db.tasks)
-          ..where((t) => t.id.equals(taskId)))
-        .getSingle();
+    final row = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals(taskId))).getSingle();
     return row.updatedAt;
   }
 
@@ -68,38 +72,45 @@ void main() {
 
     final taskId = uuid.v4();
     final created = DateTime.utc(2026, 3, 24, 12);
-    await taskRepo.create(Task(
-      id: taskId,
-      boardId: boardId,
-      title: 'Edit homelab 3 video',
-      position: 0,
-      createdAt: created,
-    ));
+    await taskRepo.create(
+      Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'Edit homelab 3 video',
+        position: 0,
+        createdAt: created,
+      ),
+    );
     // Force updated_at into the past so we can detect the bump.
     final stale = DateTime.utc(2026, 3, 24, 12);
-    await (db.update(db.tasks)..where((t) => t.id.equals(taskId)))
-        .write(TasksCompanion(updatedAt: Value(stale)));
+    await (db.update(db.tasks)..where((t) => t.id.equals(taskId))).write(
+      TasksCompanion(updatedAt: Value(stale)),
+    );
 
     final tagId = uuid.v4();
-    await tagRepo.create(Tag(
-      id: tagId,
-      name: 'YouTube',
-      color: 0xFFFFCC00,
-      position: 0,
-      createdAt: DateTime.now().toUtc(),
-    ));
+    await tagRepo.create(
+      Tag(
+        id: tagId,
+        name: 'YouTube',
+        color: 0xFFFFCC00,
+        position: 0,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
 
     await taskTagRepo.setTagsForTask(taskId, [tagId]);
 
     final after = await readTaskUpdatedAt(taskId);
     expect(after, isNotNull);
-    expect(after!.isAfter(stale), isTrue,
-        reason: 'updated_at must advance when tags change');
+    expect(
+      after!.isAfter(stale),
+      isTrue,
+      reason: 'updated_at must advance when tags change',
+    );
   });
 
   test('ChangeTracker emits the new task_tags row to push after '
-      'a tag-only edit (the bug that hid YouTube from Android)',
-      () async {
+      'a tag-only edit (the bug that hid YouTube from Android)', () async {
     final boardId = await createBoard();
     final taskRepo = container.read(taskRepositoryProvider);
     final tagRepo = container.read(tagRepositoryProvider);
@@ -111,25 +122,29 @@ void main() {
     // Task and tag exist before the cursor — neither is "new" in
     // the eyes of the change tracker.
     final taskId = uuid.v4();
-    await taskRepo.create(Task(
-      id: taskId,
-      boardId: boardId,
-      title: 'Edit video about SUS',
-      position: 0,
-      createdAt: t0.subtract(const Duration(days: 7)),
-    ));
-    await (db.update(db.tasks)..where((t) => t.id.equals(taskId)))
-        .write(TasksCompanion(
-            updatedAt: Value(t0.subtract(const Duration(days: 7)))));
+    await taskRepo.create(
+      Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'Edit video about SUS',
+        position: 0,
+        createdAt: t0.subtract(const Duration(days: 7)),
+      ),
+    );
+    await (db.update(db.tasks)..where((t) => t.id.equals(taskId))).write(
+      TasksCompanion(updatedAt: Value(t0.subtract(const Duration(days: 7)))),
+    );
 
     final tagId = uuid.v4();
-    await tagRepo.create(Tag(
-      id: tagId,
-      name: 'YouTube',
-      color: 0xFFFFCC00,
-      position: 0,
-      createdAt: t0.subtract(const Duration(days: 7)),
-    ));
+    await tagRepo.create(
+      Tag(
+        id: tagId,
+        name: 'YouTube',
+        color: 0xFFFFCC00,
+        position: 0,
+        createdAt: t0.subtract(const Duration(days: 7)),
+      ),
+    );
 
     // *Now* (after the cursor) the user assigns the tag.
     await taskTagRepo.setTagsForTask(taskId, [tagId]);

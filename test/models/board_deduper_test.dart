@@ -30,24 +30,32 @@ void main() {
     int colCount = 8,
   }) async {
     final boardId = '$idPrefix-board';
-    await db.into(db.boards).insert(BoardsCompanion.insert(
-          id: boardId,
-          name: 'Week of ${weekStart.toIso8601String()}',
-          type: 'weekly',
-          createdAt: createdAt,
-          updatedAt: createdAt,
-          weekStart: Value(weekStart),
-        ));
+    await db
+        .into(db.boards)
+        .insert(
+          BoardsCompanion.insert(
+            id: boardId,
+            name: 'Week of ${weekStart.toIso8601String()}',
+            type: 'weekly',
+            createdAt: createdAt,
+            updatedAt: createdAt,
+            weekStart: Value(weekStart),
+          ),
+        );
     final colIds = <String>[];
     for (var i = 0; i < colCount; i++) {
       final colId = '$idPrefix-col-$i';
-      await db.into(db.boardColumns).insert(BoardColumnsCompanion.insert(
-            id: colId,
-            boardId: boardId,
-            label: 'C$i',
-            position: i,
-            type: Value(i == 7 ? 'migration' : 'date'),
-          ));
+      await db
+          .into(db.boardColumns)
+          .insert(
+            BoardColumnsCompanion.insert(
+              id: colId,
+              boardId: boardId,
+              label: 'C$i',
+              position: i,
+              type: Value(i == 7 ? 'migration' : 'date'),
+            ),
+          );
       colIds.add(colId);
     }
     return (boardId: boardId, colIds: colIds);
@@ -58,13 +66,17 @@ void main() {
     required String boardId,
     int position = 0,
   }) async {
-    await db.into(db.tasks).insert(TasksCompanion.insert(
-          id: id,
-          boardId: boardId,
-          title: 'Task $id',
-          position: position,
-          createdAt: DateTime.utc(2026, 4, 20),
-        ));
+    await db
+        .into(db.tasks)
+        .insert(
+          TasksCompanion.insert(
+            id: id,
+            boardId: boardId,
+            title: 'Task $id',
+            position: position,
+            createdAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
   }
 
   Future<void> insertMarker({
@@ -74,14 +86,18 @@ void main() {
     required String boardId,
     String symbol = 'dot',
   }) async {
-    await db.into(db.markers).insert(MarkersCompanion.insert(
-          id: id,
-          taskId: taskId,
-          columnId: columnId,
-          boardId: boardId,
-          symbol: symbol,
-          updatedAt: DateTime.utc(2026, 4, 20),
-        ));
+    await db
+        .into(db.markers)
+        .insert(
+          MarkersCompanion.insert(
+            id: id,
+            taskId: taskId,
+            columnId: columnId,
+            boardId: boardId,
+            symbol: symbol,
+            updatedAt: DateTime.utc(2026, 4, 20),
+          ),
+        );
   }
 
   test('no duplicates → no changes', () async {
@@ -176,18 +192,18 @@ void main() {
     );
 
     final deletes = await deduper.dedupeWeeklyBoards();
-    expect(deletes, isEmpty,
-        reason: 'No merge should be queued when the dup has user data');
+    expect(
+      deletes,
+      isEmpty,
+      reason: 'No merge should be queued when the dup has user data',
+    );
 
     // Both boards survive intact; nothing was re-FK'd.
     final boards = await db.select(db.boards).get();
-    expect(boards.map((b) => b.id).toSet(),
-        {canon.boardId, dup.boardId});
+    expect(boards.map((b) => b.id).toSet(), {canon.boardId, dup.boardId});
     final tasks = await db.select(db.tasks).get();
-    expect(tasks.firstWhere((t) => t.id == 'taskCanon').boardId,
-        canon.boardId);
-    expect(tasks.firstWhere((t) => t.id == 'taskDup').boardId,
-        dup.boardId);
+    expect(tasks.firstWhere((t) => t.id == 'taskCanon').boardId, canon.boardId);
+    expect(tasks.firstWhere((t) => t.id == 'taskDup').boardId, dup.boardId);
     final markers = await db.select(db.markers).get();
     expect(markers.first.boardId, dup.boardId);
   });
@@ -249,8 +265,11 @@ void main() {
         .where((t) => t.targetTable == 'board_columns')
         .map((t) => t.rowKey)
         .toSet();
-    expect(colTombKeys, dup.colIds.toSet(),
-        reason: 'every duplicate column id must be tombstoned');
+    expect(
+      colTombKeys,
+      dup.colIds.toSet(),
+      reason: 'every duplicate column id must be tombstoned',
+    );
     // Sanity: canonical's columns are NOT tombstoned.
     expect(
       colTombKeys.intersection(canon.colIds.toSet()),
@@ -259,51 +278,55 @@ void main() {
     );
   });
 
-  test('dedupe without a TombstoneRepository still merges (legacy ctor)',
-      () async {
-    // The old single-arg constructor must keep working — tests that
-    // don't care about sync still pass it just the DB.
-    final legacy = BoardDeduper(db);
-    final ws = DateTime.utc(2026, 4, 20);
-    await insertBoard(
-      idPrefix: 'a',
-      weekStart: ws,
-      createdAt: DateTime.utc(2026, 4, 20, 8),
-    );
-    await insertBoard(
-      idPrefix: 'b',
-      weekStart: ws,
-      createdAt: DateTime.utc(2026, 4, 20, 12),
-    );
-    final deletes = await legacy.dedupeWeeklyBoards();
-    expect(deletes, hasLength(1));
-    final boards = await db.select(db.boards).get();
-    expect(boards, hasLength(1));
-  });
+  test(
+    'dedupe without a TombstoneRepository still merges (legacy ctor)',
+    () async {
+      // The old single-arg constructor must keep working — tests that
+      // don't care about sync still pass it just the DB.
+      final legacy = BoardDeduper(db);
+      final ws = DateTime.utc(2026, 4, 20);
+      await insertBoard(
+        idPrefix: 'a',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 8),
+      );
+      await insertBoard(
+        idPrefix: 'b',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 12),
+      );
+      final deletes = await legacy.dedupeWeeklyBoards();
+      expect(deletes, hasLength(1));
+      final boards = await db.select(db.boards).get();
+      expect(boards, hasLength(1));
+    },
+  );
 
-  test('canonical chosen by oldest createdAt regardless of insert order',
-      () async {
-    final ws = DateTime.utc(2026, 4, 20);
-    // Insert newer first.
-    await insertBoard(
-      idPrefix: 'newer',
-      weekStart: ws,
-      createdAt: DateTime.utc(2026, 4, 20, 12),
-    );
-    // Then older.
-    final older = await insertBoard(
-      idPrefix: 'older',
-      weekStart: ws,
-      createdAt: DateTime.utc(2026, 4, 20, 8),
-    );
+  test(
+    'canonical chosen by oldest createdAt regardless of insert order',
+    () async {
+      final ws = DateTime.utc(2026, 4, 20);
+      // Insert newer first.
+      await insertBoard(
+        idPrefix: 'newer',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 12),
+      );
+      // Then older.
+      final older = await insertBoard(
+        idPrefix: 'older',
+        weekStart: ws,
+        createdAt: DateTime.utc(2026, 4, 20, 8),
+      );
 
-    final deletes = await deduper.dedupeWeeklyBoards();
+      final deletes = await deduper.dedupeWeeklyBoards();
 
-    final boards = await db.select(db.boards).get();
-    expect(boards, hasLength(1));
-    expect(boards.first.id, older.boardId);
-    expect(deletes.single.id, isNot(older.boardId));
-  });
+      final boards = await db.select(db.boards).get();
+      expect(boards, hasLength(1));
+      expect(boards.first.id, older.boardId);
+      expect(deletes.single.id, isNot(older.boardId));
+    },
+  );
 
   test('marker conflict on same (task, column) — merge is now blocked '
       'by the safety gate, both boards survive', () async {
@@ -351,10 +374,8 @@ void main() {
     expect(boards, hasLength(2));
     final markers = await db.select(db.markers).get();
     expect(markers, hasLength(2));
-    expect(markers.firstWhere((m) => m.id == 'mCanon').boardId,
-        canon.boardId);
-    expect(markers.firstWhere((m) => m.id == 'mDup').boardId,
-        dup.boardId);
+    expect(markers.firstWhere((m) => m.id == 'mCanon').boardId, canon.boardId);
+    expect(markers.firstWhere((m) => m.id == 'mDup').boardId, dup.boardId);
   });
 
   test('three duplicates collapse to one', () async {
@@ -419,9 +440,10 @@ void main() {
     );
 
     final emissions = <int>[];
-    final sub = db.select(db.boards).watch().listen(
-          (rows) => emissions.add(rows.length),
-        );
+    final sub = db
+        .select(db.boards)
+        .watch()
+        .listen((rows) => emissions.add(rows.length));
     // Wait for the initial emission (count=2).
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(emissions.last, 2);
@@ -429,9 +451,13 @@ void main() {
     await deduper.dedupeWeeklyBoards();
     await Future<void>.delayed(const Duration(milliseconds: 10));
 
-    expect(emissions.last, 1,
-        reason: 'watch() should emit again after the merge so the UI '
-            'sees the consolidated board without re-navigating');
+    expect(
+      emissions.last,
+      1,
+      reason:
+          'watch() should emit again after the merge so the UI '
+          'sees the consolidated board without re-navigating',
+    );
 
     await sub.cancel();
   });
@@ -481,15 +507,15 @@ void main() {
       expect(
         deletes,
         isEmpty,
-        reason: 'inside-txn re-check must see the racing write and '
+        reason:
+            'inside-txn re-check must see the racing write and '
             'abort the merge — without it the marker is silently '
             'destroyed by the column-cascade (#82)',
       );
 
       // Both boards survive. The racing marker is intact on dup.
       final boards = await db.select(db.boards).get();
-      expect(boards.map((b) => b.id).toSet(),
-          {canon.boardId, dup.boardId});
+      expect(boards.map((b) => b.id).toSet(), {canon.boardId, dup.boardId});
       final markers = await db.select(db.markers).get();
       expect(
         markers.where((m) => m.id == 'racingMarker').length,
@@ -536,21 +562,31 @@ void main() {
       // column from before still present; tasks from before still
       // present (plus the racing task we injected).
       final boardsAfter = await db.select(db.boards).get();
-      expect(boardsAfter.map((b) => b.id).toSet(),
-          boardsBefore.map((b) => b.id).toSet());
+      expect(
+        boardsAfter.map((b) => b.id).toSet(),
+        boardsBefore.map((b) => b.id).toSet(),
+      );
 
       final colsAfter = await db.select(db.boardColumns).get();
-      expect(colsAfter.map((c) => c.id).toSet(),
-          colsBefore.map((c) => c.id).toSet(),
-          reason: 'no dup-column delete should have leaked through '
-              'when the merge txn rolled back');
+      expect(
+        colsAfter.map((c) => c.id).toSet(),
+        colsBefore.map((c) => c.id).toSet(),
+        reason:
+            'no dup-column delete should have leaked through '
+            'when the merge txn rolled back',
+      );
 
       // Racing task still on dup (not re-FK'd to canon mid-merge).
-      final racingTask = (await db.select(db.tasks).get())
-          .firstWhere((t) => t.id == 'racingTask');
-      expect(racingTask.boardId, dup.boardId,
-          reason: 'partial re-FK must not leak through a rolled-back '
-              'merge txn');
+      final racingTask = (await db.select(db.tasks).get()).firstWhere(
+        (t) => t.id == 'racingTask',
+      );
+      expect(
+        racingTask.boardId,
+        dup.boardId,
+        reason:
+            'partial re-FK must not leak through a rolled-back '
+            'merge txn',
+      );
 
       // Tombstones: NO board_columns tombstones from the aborted
       // attempt (those are recorded by _mergeBoardLocal, which
@@ -594,15 +630,19 @@ void main() {
 
   test('archived board not considered for dedupe', () async {
     final ws = DateTime.utc(2026, 4, 20);
-    await db.into(db.boards).insert(BoardsCompanion.insert(
-          id: 'archived',
-          name: 'Archived',
-          type: 'weekly',
-          createdAt: DateTime.utc(2026, 4, 20, 8),
-          updatedAt: DateTime.utc(2026, 4, 20, 8),
-          weekStart: Value(ws),
-          archived: const Value(true),
-        ));
+    await db
+        .into(db.boards)
+        .insert(
+          BoardsCompanion.insert(
+            id: 'archived',
+            name: 'Archived',
+            type: 'weekly',
+            createdAt: DateTime.utc(2026, 4, 20, 8),
+            updatedAt: DateTime.utc(2026, 4, 20, 8),
+            weekStart: Value(ws),
+            archived: const Value(true),
+          ),
+        );
     await insertBoard(
       idPrefix: 'active',
       weekStart: ws,

@@ -44,14 +44,7 @@ enum TaskSortMode {
 
 /// Placeholder for icon references used by the UI.
 /// Avoids importing flutter/material in the domain layer.
-enum IconLabel {
-  dragHandle,
-  calendarToday,
-  schedule,
-  sortByAlpha,
-  flag,
-  event,
-}
+enum IconLabel { dragHandle, calendarToday, schedule, sortByAlpha, flag, event }
 
 /// Sorts a list of tasks by the given [mode].
 /// Returns a new sorted list (does not mutate the input).

@@ -86,9 +86,9 @@ class PlanyrTheme {
       textTheme = textTheme.apply(fontFamily: fontFamily);
     }
     textTheme = textTheme.apply(
-          bodyColor: colorScheme.onSurface,
-          displayColor: colorScheme.onSurface,
-        );
+      bodyColor: colorScheme.onSurface,
+      displayColor: colorScheme.onSurface,
+    );
 
     return ThemeData(
       useMaterial3: true,

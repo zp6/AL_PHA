@@ -19,9 +19,7 @@ class TagBadge extends StatelessWidget {
       height: size,
       child: CustomPaint(
         painter: _TagBadgePainter(
-          colors: tags
-              .map((t) => TagPalette.colorFromValue(t.color))
-              .toList(),
+          colors: tags.map((t) => TagPalette.colorFromValue(t.color)).toList(),
         ),
       ),
     );

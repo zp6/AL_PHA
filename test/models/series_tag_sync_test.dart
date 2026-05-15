@@ -51,9 +51,9 @@ void main() {
   }
 
   Future<DateTime?> readSeriesUpdatedAt(String id) async {
-    final row = await (db.select(db.recurringSeriesTable)
-          ..where((s) => s.id.equals(id)))
-        .getSingle();
+    final row = await (db.select(
+      db.recurringSeriesTable,
+    )..where((s) => s.id.equals(id))).getSingle();
     return row.updatedAt;
   }
 
@@ -69,22 +69,30 @@ void main() {
         .write(RecurringSeriesTableCompanion(updatedAt: Value(stale)));
 
     final tagId = uuid.v4();
-    await container.read(tagRepositoryProvider).create(Tag(
-          id: tagId,
-          name: 'Not dead yet',
-          color: 0xFF00FF00,
-          position: 0,
-          createdAt: created,
-        ));
-
     await container
-        .read(seriesTagRepositoryProvider)
-        .setTagsForSeries(series.id, [tagId]);
+        .read(tagRepositoryProvider)
+        .create(
+          Tag(
+            id: tagId,
+            name: 'Not dead yet',
+            color: 0xFF00FF00,
+            position: 0,
+            createdAt: created,
+          ),
+        );
+
+    await container.read(seriesTagRepositoryProvider).setTagsForSeries(
+      series.id,
+      [tagId],
+    );
 
     final after = await readSeriesUpdatedAt(series.id);
     expect(after, isNotNull);
-    expect(after!.isAfter(stale), isTrue,
-        reason: 'updated_at must advance when series tags change');
+    expect(
+      after!.isAfter(stale),
+      isTrue,
+      reason: 'updated_at must advance when series tags change',
+    );
   });
 
   test('ChangeTracker emits the new series_tags row to push after '
@@ -96,24 +104,32 @@ void main() {
     // Series + tag created BEFORE the cursor — neither is "new"
     // in the eyes of the change tracker.
     final series = await seedSeries(t0.subtract(const Duration(days: 7)));
-    await (db.update(db.recurringSeriesTable)
-          ..where((s) => s.id.equals(series.id)))
-        .write(RecurringSeriesTableCompanion(
-            updatedAt: Value(t0.subtract(const Duration(days: 7)))));
+    await (db.update(
+      db.recurringSeriesTable,
+    )..where((s) => s.id.equals(series.id))).write(
+      RecurringSeriesTableCompanion(
+        updatedAt: Value(t0.subtract(const Duration(days: 7))),
+      ),
+    );
 
     final tagId = uuid.v4();
-    await container.read(tagRepositoryProvider).create(Tag(
-          id: tagId,
-          name: 'Not dead yet',
-          color: 0xFF00FF00,
-          position: 0,
-          createdAt: t0.subtract(const Duration(days: 7)),
-        ));
+    await container
+        .read(tagRepositoryProvider)
+        .create(
+          Tag(
+            id: tagId,
+            name: 'Not dead yet',
+            color: 0xFF00FF00,
+            position: 0,
+            createdAt: t0.subtract(const Duration(days: 7)),
+          ),
+        );
 
     // *Now* (after the cursor) the user assigns the tag.
-    await container
-        .read(seriesTagRepositoryProvider)
-        .setTagsForSeries(series.id, [tagId]);
+    await container.read(seriesTagRepositoryProvider).setTagsForSeries(
+      series.id,
+      [tagId],
+    );
 
     final tracker = ChangeTracker(db);
     final changes = await tracker.getChangesSince(t0);
@@ -138,13 +154,17 @@ void main() {
       'junction row', () async {
     final series = await seedSeries(DateTime.utc(2026, 4, 1));
     final tagId = uuid.v4();
-    await container.read(tagRepositoryProvider).create(Tag(
-          id: tagId,
-          name: 't',
-          color: 0xFF000000,
-          position: 0,
-          createdAt: DateTime.utc(2026, 4, 1),
-        ));
+    await container
+        .read(tagRepositoryProvider)
+        .create(
+          Tag(
+            id: tagId,
+            name: 't',
+            color: 0xFF000000,
+            position: 0,
+            createdAt: DateTime.utc(2026, 4, 1),
+          ),
+        );
     final stRepo = container.read(seriesTagRepositoryProvider);
     await stRepo.setTagsForSeries(series.id, [tagId]);
 

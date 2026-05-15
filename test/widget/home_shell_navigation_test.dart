@@ -19,8 +19,11 @@ void main() {
       // Switch to Month Overview.
       await tester.tap(find.text('Month Overview'));
       await tester.pumpAndSettle();
-      expect(find.text('15'), findsOneWidget,
-          reason: 'monthly grid should render');
+      expect(
+        find.text('15'),
+        findsOneWidget,
+        reason: 'monthly grid should render',
+      );
 
       // Tap day 15.
       await tester.tap(find.text('15'));
@@ -28,8 +31,11 @@ void main() {
 
       // We should now be on the Planner view, showing the week
       // containing the 15th. Look for "Week of" in the title.
-      expect(find.textContaining('Week of'), findsOneWidget,
-          reason: 'should switch to planner view with a week title');
+      expect(
+        find.textContaining('Week of'),
+        findsOneWidget,
+        reason: 'should switch to planner view with a week title',
+      );
     },
   );
 }

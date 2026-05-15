@@ -23,8 +23,7 @@ class DaySummary {
     this.events = 0,
   });
 
-  int get total =>
-      completed + deferred + inProgress + scheduled;
+  int get total => completed + deferred + inProgress + scheduled;
   bool get isEmpty => total == 0;
 
   /// Completion rate from 0.0 to 1.0. Counts completed fully and
@@ -61,10 +60,12 @@ Future<Map<DateTime, DaySummary>> daySummaries(
   // (#56); without normalizing the bounds, mixing UTC and local
   // DateTimes in isBefore() shifted the entire range by the host
   // offset and dropped the first day's summary on the floor.
-  final rangeStartUtc =
-      DateTime.utc(rangeStart.year, rangeStart.month, rangeStart.day);
-  final rangeEndUtc =
-      DateTime.utc(rangeEnd.year, rangeEnd.month, rangeEnd.day);
+  final rangeStartUtc = DateTime.utc(
+    rangeStart.year,
+    rangeStart.month,
+    rangeStart.day,
+  );
+  final rangeEndUtc = DateTime.utc(rangeEnd.year, rangeEnd.month, rangeEnd.day);
 
   // Find all week starts that overlap with the date range.
   var weekStart = startOfWeek(rangeStart, firstDay: firstDay);
@@ -79,8 +80,7 @@ Future<Map<DateTime, DaySummary>> daySummaries(
         if (col.type != ColumnType.date) continue;
 
         final date = weekStart.add(Duration(days: col.position));
-        if (date.isBefore(rangeStartUtc) ||
-            !date.isBefore(rangeEndUtc)) {
+        if (date.isBefore(rangeStartUtc) || !date.isBefore(rangeEndUtc)) {
           continue;
         }
 

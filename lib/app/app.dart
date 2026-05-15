@@ -67,10 +67,8 @@ class _PlanyrAppState extends ConsumerState<PlanyrApp>
       darkTheme: FeedbackThemeData(
         background: Colors.grey.shade700,
         feedbackSheetColor: const Color(0xFF303030),
-        bottomSheetDescriptionStyle:
-            const TextStyle(color: Colors.white),
-        bottomSheetTextInputStyle:
-            const TextStyle(color: Colors.white),
+        bottomSheetDescriptionStyle: const TextStyle(color: Colors.white),
+        bottomSheetTextInputStyle: const TextStyle(color: Colors.white),
         brightness: Brightness.dark,
       ),
       themeMode: prefs.themeMode,

@@ -29,8 +29,12 @@ class RemoteChangeApplier {
   /// Columns whose Postgres value is an ISO timestamp string but
   /// whose Drift counterpart stores epoch-seconds ints.
   static const _timestampColumns = {
-    'created_at', 'updated_at', 'completed_at', 'deadline',
-    'week_start', 'ended_at',
+    'created_at',
+    'updated_at',
+    'completed_at',
+    'deadline',
+    'week_start',
+    'ended_at',
   };
 
   /// Mirror of `lambda/sync_push.py:_TIMESTAMP_COL`. The column we
@@ -69,10 +73,7 @@ class RemoteChangeApplier {
     }
   }
 
-  Future<void> _upsertLocal(
-    String table,
-    Map<String, dynamic> data,
-  ) async {
+  Future<void> _upsertLocal(String table, Map<String, dynamic> data) async {
     final filtered = <String, dynamic>{};
     for (final entry in data.entries) {
       if (_serverOnlyColumns.contains(entry.key)) continue;
@@ -83,10 +84,12 @@ class RemoteChangeApplier {
     if (lwwCol != null && filtered['id'] != null) {
       // LWW: only update when cloud's timestamp is strictly newer.
       final id = filtered['id'] as String;
-      final existing = await _db.customSelect(
-        'SELECT $lwwCol AS ts FROM $table WHERE id = ?',
-        variables: [Variable(id)],
-      ).get();
+      final existing = await _db
+          .customSelect(
+            'SELECT $lwwCol AS ts FROM $table WHERE id = ?',
+            variables: [Variable(id)],
+          )
+          .get();
       if (existing.isNotEmpty) {
         final localTs = existing.first.data['ts'] as int? ?? 0;
         final incomingTs = filtered[lwwCol] as int? ?? 0;
@@ -126,23 +129,23 @@ class RemoteChangeApplier {
   /// No-op when `series_id` is null (regular tasks must not be
   /// collapsed just because they share a board_id) or when no local
   /// row matches the natural key.
-  Future<void> _dedupSeriesTaskInstance(
-    Map<String, dynamic> incoming,
-  ) async {
+  Future<void> _dedupSeriesTaskInstance(Map<String, dynamic> incoming) async {
     final seriesId = incoming['series_id'];
     final boardId = incoming['board_id'];
     final cloudId = incoming['id'];
     if (seriesId == null || boardId == null || cloudId == null) return;
 
-    final stale = await _db.customSelect(
-      'SELECT id FROM tasks WHERE series_id = ? AND board_id = ? '
-      'AND id != ?',
-      variables: [
-        Variable(seriesId as String),
-        Variable(boardId as String),
-        Variable(cloudId as String),
-      ],
-    ).get();
+    final stale = await _db
+        .customSelect(
+          'SELECT id FROM tasks WHERE series_id = ? AND board_id = ? '
+          'AND id != ?',
+          variables: [
+            Variable(seriesId as String),
+            Variable(boardId as String),
+            Variable(cloudId as String),
+          ],
+        )
+        .get();
     if (stale.isEmpty) return;
 
     for (final row in stale) {
@@ -177,10 +180,7 @@ class RemoteChangeApplier {
         [cloudId, staleId],
       );
       // Finally, drop the stale task row.
-      await _db.customStatement(
-        'DELETE FROM tasks WHERE id = ?',
-        [staleId],
-      );
+      await _db.customStatement('DELETE FROM tasks WHERE id = ?', [staleId]);
     }
   }
 
@@ -213,16 +213,10 @@ class RemoteChangeApplier {
     );
   }
 
-  Future<void> _deleteLocal(
-    String table,
-    Map<String, dynamic> data,
-  ) async {
+  Future<void> _deleteLocal(String table, Map<String, dynamic> data) async {
     final id = data['id'];
     if (id != null) {
-      await _db.customStatement(
-        'DELETE FROM $table WHERE id = ?',
-        [id],
-      );
+      await _db.customStatement('DELETE FROM $table WHERE id = ?', [id]);
     } else if (table == 'task_tags') {
       await _db.customStatement(
         'DELETE FROM task_tags WHERE task_id = ? AND tag_id = ?',

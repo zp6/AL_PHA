@@ -95,20 +95,22 @@ class _FakeSyncApiClient extends SyncApiClient {
 }
 
 void main() {
-  Future<({
-    ProviderContainer container,
-    _FakeAuthRepository auth,
-    _FakeSyncApiClient api,
-    PlanyrDatabase db,
-  })> setupContainer() async {
+  Future<
+    ({
+      ProviderContainer container,
+      _FakeAuthRepository auth,
+      _FakeSyncApiClient api,
+      PlanyrDatabase db,
+    })
+  >
+  setupContainer() async {
     final fakeAuth = _FakeAuthRepository()
       ..storedUser = const AuthUser(userId: 'u1', email: 'a@b.com')
       ..storedTokens = AuthTokens(
         accessToken: 'a',
         idToken: 'i',
         refreshToken: 'r',
-        expiresAt:
-            DateTime.now().toUtc().add(const Duration(hours: 1)),
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
       );
     final fakeApi = _FakeSyncApiClient();
     final db = PlanyrDatabase.forTesting(NativeDatabase.memory());
@@ -122,12 +124,7 @@ void main() {
     );
 
     await container.read(authProvider.notifier).init();
-    return (
-      container: container,
-      auth: fakeAuth,
-      api: fakeApi,
-      db: db,
-    );
+    return (container: container, auth: fakeAuth, api: fakeApi, db: db);
   }
 
   test('two concurrent syncNow calls trigger only ONE pull '
@@ -155,16 +152,23 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     // Pull should have fired exactly once. Pre-fix this is 2.
-    expect(ctx.api.pullCount, 1,
-        reason: 'in-flight guard must prevent the second '
-            'concurrent syncNow from issuing its own pull');
+    expect(
+      ctx.api.pullCount,
+      1,
+      reason:
+          'in-flight guard must prevent the second '
+          'concurrent syncNow from issuing its own pull',
+    );
 
     // Unblock and wait for both to settle.
     ctx.api.blockPullUntil!.complete();
     await Future.wait([f1, f2]);
 
-    expect(ctx.api.pullCount, 1,
-        reason: 'still exactly one pull after both calls complete');
+    expect(
+      ctx.api.pullCount,
+      1,
+      reason: 'still exactly one pull after both calls complete',
+    );
   });
 
   test('a syncNow that starts AFTER a previous syncNow has finished '
@@ -184,9 +188,13 @@ void main() {
     // Second sync, after the first finished. Should fire a new pull
     // — the guard must have released.
     await notifier.syncNow();
-    expect(ctx.api.pullCount, 2,
-        reason: 'sequential syncs each fire a pull '
-            '(no long-lived guard)');
+    expect(
+      ctx.api.pullCount,
+      2,
+      reason:
+          'sequential syncs each fire a pull '
+          '(no long-lived guard)',
+    );
   });
 
   test('a syncNow that throws still releases the in-flight guard so '
@@ -212,8 +220,12 @@ void main() {
     throwOnNextPull = false;
     await notifier.syncNow();
 
-    expect(ctx.api.pullCount, 2,
-        reason: 'after a sync fails, the next syncNow must run, '
-            'not be silently swallowed by a stuck in-flight guard');
+    expect(
+      ctx.api.pullCount,
+      2,
+      reason:
+          'after a sync fails, the next syncNow must run, '
+          'not be silently swallowed by a stuck in-flight guard',
+    );
   });
 }

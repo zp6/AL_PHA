@@ -119,19 +119,17 @@ class _FakeSyncApiClient extends SyncApiClient {
 void main() {
   const uuid = Uuid();
 
-  Future<({
-    ProviderContainer container,
-    _FakeSyncApiClient api,
-    PlanyrDatabase db,
-  })> setupContainer() async {
+  Future<
+    ({ProviderContainer container, _FakeSyncApiClient api, PlanyrDatabase db})
+  >
+  setupContainer() async {
     final fakeAuth = _FakeAuthRepository()
       ..storedUser = const AuthUser(userId: 'u1', email: 'a@b.com')
       ..storedTokens = AuthTokens(
         accessToken: 'a',
         idToken: 'i',
         refreshToken: 'r',
-        expiresAt:
-            DateTime.now().toUtc().add(const Duration(hours: 1)),
+        expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
       );
     final fakeApi = _FakeSyncApiClient();
     final db = PlanyrDatabase.forTesting(NativeDatabase.memory());
@@ -157,23 +155,27 @@ void main() {
     final boardId = uuid.v4();
     final now = DateTime.utc(2026, 5, 10);
 
-    await boardRepo.create(Board(
-      id: boardId,
-      name: weekBoardName(weekStart),
-      type: BoardType.weekly,
-      weekStart: weekStart,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    await boardRepo.create(
+      Board(
+        id: boardId,
+        name: weekBoardName(weekStart),
+        type: BoardType.weekly,
+        weekStart: weekStart,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
 
     for (final col in weeklyColumnDefs()) {
-      await colRepo.create(BoardColumn(
-        id: uuid.v4(),
-        boardId: boardId,
-        label: col.label,
-        position: col.position,
-        type: col.type,
-      ));
+      await colRepo.create(
+        BoardColumn(
+          id: uuid.v4(),
+          boardId: boardId,
+          label: col.label,
+          position: col.position,
+          type: col.type,
+        ),
+      );
     }
     return boardId;
   }
@@ -221,18 +223,19 @@ void main() {
       );
       final taskRepo = ctx.container.read(taskRepositoryProvider);
       final taskId = uuid.v4();
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'DoD:PDX CfP PR',
-        position: 0,
-        createdAt: DateTime.utc(2026, 5, 10),
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'DoD:PDX CfP PR',
+          position: 0,
+          createdAt: DateTime.utc(2026, 5, 10),
+        ),
+      );
 
       final colRepo = ctx.container.read(columnRepositoryProvider);
       final cols = await colRepo.getByBoard(boardId);
-      final wedColumn =
-          cols.firstWhere((c) => c.label.startsWith('W'));
+      final wedColumn = cols.firstWhere((c) => c.label.startsWith('W'));
 
       // Pre-seed the cursor at exactly the boundary second. This
       // models a previous sync cycle that ended with serverTime = T.
@@ -253,8 +256,7 @@ void main() {
 
       // Trigger another sync. The fix should pick this marker up;
       // pre-fix it is permanently stranded.
-      ctx.api.serverTime =
-          boundary.add(const Duration(seconds: 30));
+      ctx.api.serverTime = boundary.add(const Duration(seconds: 30));
       await ctx.container.read(syncProvider.notifier).syncNow();
 
       final markerPushes = ctx.api.pushedBatches
@@ -265,7 +267,8 @@ void main() {
       expect(
         markerPushes,
         isNotEmpty,
-        reason: 'A marker created in the same second the cursor '
+        reason:
+            'A marker created in the same second the cursor '
             'advanced to must NOT be stranded. The push payload of '
             'the very next sync cycle must include it (#81).',
       );
@@ -291,13 +294,15 @@ void main() {
       );
       final taskRepo = ctx.container.read(taskRepositoryProvider);
       final taskId = uuid.v4();
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'Race task',
-        position: 0,
-        createdAt: DateTime.utc(2026, 5, 10),
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'Race task',
+          position: 0,
+          createdAt: DateTime.utc(2026, 5, 10),
+        ),
+      );
 
       // First sync: drains the seed task push, advances cursor to
       // serverTime = T_server.
@@ -312,8 +317,7 @@ void main() {
       // behind the server.
       final colRepo = ctx.container.read(columnRepositoryProvider);
       final cols = await colRepo.getByBoard(boardId);
-      final mondayCol =
-          cols.firstWhere((c) => c.label.startsWith('M'));
+      final mondayCol = cols.firstWhere((c) => c.label.startsWith('M'));
 
       await insertMarkerAt(
         db: ctx.db,
@@ -325,8 +329,7 @@ void main() {
       );
 
       // Next sync should still push this marker.
-      ctx.api.serverTime =
-          tServer.add(const Duration(seconds: 30));
+      ctx.api.serverTime = tServer.add(const Duration(seconds: 30));
       await ctx.container.read(syncProvider.notifier).syncNow();
 
       final markerPushes = ctx.api.pushedBatches
@@ -337,7 +340,8 @@ void main() {
       expect(
         markerPushes,
         isNotEmpty,
-        reason: 'A marker whose local updated_at is slightly behind '
+        reason:
+            'A marker whose local updated_at is slightly behind '
             'the previously-stored server cursor (typical clock '
             'skew) must still push. Otherwise every device with a '
             'lagging clock silently loses every edit it makes (#81).',
@@ -381,13 +385,15 @@ void main() {
       expect(
         await meta.getLastLocalPushedAt(),
         legacy,
-        reason: 'falls back to legacy cursor when split cursor is '
+        reason:
+            'falls back to legacy cursor when split cursor is '
             'unset, so an upgrade does not re-push the world',
       );
       expect(
         await meta.getLastRemotePulledAt(),
         legacy,
-        reason: 'falls back to legacy cursor when split cursor is '
+        reason:
+            'falls back to legacy cursor when split cursor is '
             'unset, so an upgrade does not re-pull the world',
       );
     });

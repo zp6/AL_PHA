@@ -58,18 +58,30 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       // Convert local TimeOfDay to UTC for storage.
       final now = DateTime.now();
       final localDt = DateTime(
-        now.year, now.month, now.day,
-        _scheduledTime!.hour, _scheduledTime!.minute,
+        now.year,
+        now.month,
+        now.day,
+        _scheduledTime!.hour,
+        _scheduledTime!.minute,
       );
       final utc = localDt.toUtc();
-      timeStr = '${utc.hour.toString().padLeft(2, '0')}:'
+      timeStr =
+          '${utc.hour.toString().padLeft(2, '0')}:'
           '${utc.minute.toString().padLeft(2, '0')}';
     }
 
-    final rrule = buildRRule(_recurrence, _selectedDays);
+    // Anchor monthly / yearly rules on creation time so BYMONTHDAY
+    // (and BYMONTH for yearly) are explicit in the stored RRULE.
+    final rrule = buildRRule(
+      _recurrence,
+      _selectedDays,
+      anchorDate: DateTime.now(),
+    );
     final taskId = _uuid.v4();
 
-    await ref.read(taskActionsProvider).create(
+    await ref
+        .read(taskActionsProvider)
+        .create(
           Task(
             id: taskId,
             boardId: widget.boardId,
@@ -88,25 +100,21 @@ class _EventScreenState extends ConsumerState<EventScreen> {
     }
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('"$title" created')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('"$title" created')));
       Navigator.of(context).pop();
     }
   }
 
-  Future<void> _placeEventMarkers(
-    String taskId,
-    Set<int> dayPositions,
-  ) async {
+  Future<void> _placeEventMarkers(String taskId, Set<int> dayPositions) async {
     final columnsAsync = ref.read(columnListProvider(widget.boardId));
     final columns = columnsAsync.valueOrNull;
     if (columns == null) return;
 
     final markerActions = ref.read(markerActionsProvider);
     for (final col in columns) {
-      if (col.type == ColumnType.date &&
-          dayPositions.contains(col.position)) {
+      if (col.type == ColumnType.date && dayPositions.contains(col.position)) {
         await markerActions.setMarker(
           boardId: widget.boardId,
           taskId: taskId,
@@ -161,7 +169,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
               // Convert stored UTC time to local for the picker.
               final now = DateTime.now();
               final utcDt = DateTime.utc(
-                now.year, now.month, now.day,
+                now.year,
+                now.month,
+                now.day,
                 int.parse(parts[0]),
                 int.parse(parts[1]),
               );
@@ -195,7 +205,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       for (final event in events) {
         final taskId = _uuid.v4();
 
-        await ref.read(taskActionsProvider).create(
+        await ref
+            .read(taskActionsProvider)
+            .create(
               Task(
                 id: taskId,
                 boardId: widget.boardId,
@@ -228,9 +240,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Failed to import: $e')),
-        );
+        messenger.showSnackBar(SnackBar(content: Text('Failed to import: $e')));
       }
     }
   }
@@ -278,9 +288,7 @@ class _EventScreenState extends ConsumerState<EventScreen> {
       }
     } catch (e) {
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Failed to export: $e')),
-        );
+        messenger.showSnackBar(SnackBar(content: Text('Failed to export: $e')));
       }
     }
   }
@@ -339,14 +347,15 @@ class _EventScreenState extends ConsumerState<EventScreen> {
             ),
             const SizedBox(height: 20),
 
-            // Day picker
+            // Day picker — daily auto-locks all 7. Monthly / yearly
+            // anchor on a day-of-month, but the picker stays
+            // interactive for UX consistency with weekly.
             Text('Days', style: theme.textTheme.labelLarge),
             const SizedBox(height: 8),
             IgnorePointer(
               ignoring: _recurrence == RecurrenceFrequency.daily,
               child: Opacity(
-                opacity:
-                    _recurrence == RecurrenceFrequency.daily ? 0.5 : 1.0,
+                opacity: _recurrence == RecurrenceFrequency.daily ? 0.5 : 1.0,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: List.generate(7, (i) {
@@ -387,8 +396,8 @@ class _EventScreenState extends ConsumerState<EventScreen> {
               onTap: () async {
                 final picked = await showTimePicker(
                   context: context,
-                  initialTime: _scheduledTime ??
-                      const TimeOfDay(hour: 9, minute: 0),
+                  initialTime:
+                      _scheduledTime ?? const TimeOfDay(hour: 9, minute: 0),
                 );
                 if (picked != null) {
                   setState(() => _scheduledTime = picked);
@@ -412,8 +421,9 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                       : 'No time set',
                   style: _scheduledTime == null
                       ? theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.5),
+                          color: theme.colorScheme.onSurface.withValues(
+                            alpha: 0.5,
+                          ),
                         )
                       : null,
                 ),
@@ -433,10 +443,12 @@ class _EventScreenState extends ConsumerState<EventScreen> {
                   isDense: true,
                   isExpanded: true,
                   items: RecurrenceFrequency.values
-                      .map((f) => DropdownMenuItem(
-                            value: f,
-                            child: Text(f.displayName),
-                          ))
+                      .map(
+                        (f) => DropdownMenuItem(
+                          value: f,
+                          child: Text(f.displayName),
+                        ),
+                      )
                       .toList(),
                   onChanged: (v) {
                     if (v != null) {

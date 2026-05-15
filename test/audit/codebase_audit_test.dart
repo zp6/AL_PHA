@@ -16,9 +16,12 @@ void main() {
     dartFiles = libDir
         .listSync(recursive: true)
         .whereType<File>()
-        .where((f) =>
-            f.path.endsWith('.dart') && !f.path.endsWith('.g.dart') &&
-            !f.path.endsWith('.freezed.dart'))
+        .where(
+          (f) =>
+              f.path.endsWith('.dart') &&
+              !f.path.endsWith('.g.dart') &&
+              !f.path.endsWith('.freezed.dart'),
+        )
         .toList();
     testFiles = testDir
         .listSync(recursive: true)
@@ -52,14 +55,15 @@ void main() {
       final updateMatch = RegExp(
         r'Future<Task> update\(Task task\) async \{([\s\S]*?)\n  \}',
       ).firstMatch(content);
-      expect(updateMatch, isNotNull,
-          reason: 'update() method must exist');
+      expect(updateMatch, isNotNull, reason: 'update() method must exist');
 
       final updateBody = updateMatch!.group(1)!;
       for (final field in requiredFields) {
-        expect(updateBody.contains(field), isTrue,
-            reason:
-                'update() must include $field in TasksCompanion');
+        expect(
+          updateBody.contains(field),
+          isTrue,
+          reason: 'update() must include $field in TasksCompanion',
+        );
       }
     });
 
@@ -72,8 +76,11 @@ void main() {
         r'Future<Task> create\(Task task\) async \{([\s\S]*?)\n  \}',
       ).firstMatch(content);
       expect(createMatch, isNotNull);
-      expect(createMatch!.group(1)!.contains('seriesId:'), isTrue,
-          reason: 'create() must include seriesId');
+      expect(
+        createMatch!.group(1)!.contains('seriesId:'),
+        isTrue,
+        reason: 'create() must include seriesId',
+      );
     });
 
     test('TaskRepository._rowToTask() includes seriesId', () {
@@ -81,8 +88,11 @@ void main() {
         'lib/features/task/data/task_repository.dart',
       ).readAsStringSync();
 
-      expect(content.contains('seriesId: row.seriesId'), isTrue,
-          reason: '_rowToTask must read seriesId from the row');
+      expect(
+        content.contains('seriesId: row.seriesId'),
+        isTrue,
+        reason: '_rowToTask must read seriesId from the row',
+      );
     });
   });
 
@@ -100,14 +110,18 @@ void main() {
         final line = lines[i];
         if (line.contains('ValueChanged<Task>') &&
             !line.trimLeft().startsWith('//')) {
-          fail('Line ${i + 1}: ValueChanged<Task> found — use '
-              'Future<void> Function(Task) for async callbacks');
+          fail(
+            'Line ${i + 1}: ValueChanged<Task> found — use '
+            'Future<void> Function(Task) for async callbacks',
+          );
         }
         if (line.contains('ValueChanged<List<String>>') &&
             !line.trimLeft().startsWith('//')) {
-          fail('Line ${i + 1}: ValueChanged<List<String>> found '
-              '— use Future<void> Function(List<String>) for '
-              'async callbacks');
+          fail(
+            'Line ${i + 1}: ValueChanged<List<String>> found '
+            '— use Future<void> Function(List<String>) for '
+            'async callbacks',
+          );
         }
       }
     });
@@ -130,7 +144,8 @@ void main() {
         expect(
           body.contains('.valueOrNull'),
           isFalse,
-          reason: '_materializeVirtualInstances must not use '
+          reason:
+              '_materializeVirtualInstances must not use '
               '.valueOrNull — providers may not have settled. '
               'Read from DB directly.',
         );
@@ -150,8 +165,11 @@ void main() {
         r'if \(match != null\)([\s\S]*?)return match;',
       ).firstMatch(content);
 
-      expect(safetyCheck, isNotNull,
-          reason: 'materialize must have a safety check');
+      expect(
+        safetyCheck,
+        isNotNull,
+        reason: 'materialize must have a safety check',
+      );
       expect(
         safetyCheck!.group(1)!.contains('setTagsForTask'),
         isTrue,
@@ -176,10 +194,15 @@ void main() {
         );
         // Every Task constructor that sets boardId should also
         // set seriesId (even if null).
-        if (block.contains('boardId:') && block.contains('migratedFromTaskId:')) {
-          expect(block.contains('seriesId:'), isTrue,
-              reason: 'Task creation near offset $start must '
-                  'include seriesId');
+        if (block.contains('boardId:') &&
+            block.contains('migratedFromTaskId:')) {
+          expect(
+            block.contains('seriesId:'),
+            isTrue,
+            reason:
+                'Task creation near offset $start must '
+                'include seriesId',
+          );
         }
       }
     });
@@ -191,8 +214,10 @@ void main() {
         final content = file.readAsStringSync();
         if (content.contains("import 'dart:developer'") &&
             !content.contains('dev.log')) {
-          fail('${file.path}: imports dart:developer but does not '
-              'use dev.log — leftover debug import');
+          fail(
+            '${file.path}: imports dart:developer but does not '
+            'use dev.log — leftover debug import',
+          );
         }
       }
     });
@@ -206,8 +231,10 @@ void main() {
           if (line.startsWith('print(') &&
               !line.startsWith('//') &&
               !lines[i].contains('ignore: avoid_print')) {
-            fail('${file.path}:${i + 1}: print() in production '
-                'code — remove or add ignore comment');
+            fail(
+              '${file.path}:${i + 1}: print() in production '
+              'code — remove or add ignore comment',
+            );
           }
         }
       }
@@ -228,12 +255,14 @@ void main() {
       };
 
       for (final entry in requiredCoverage.entries) {
-        final hasTest = testFileNames.any(
-          (p) => p.contains(entry.key),
+        final hasTest = testFileNames.any((p) => p.contains(entry.key));
+        expect(
+          hasTest,
+          isTrue,
+          reason:
+              '${entry.value} must have a test file '
+              'matching "${entry.key}"',
         );
-        expect(hasTest, isTrue,
-            reason: '${entry.value} must have a test file '
-                'matching "${entry.key}"');
       }
     });
   });
@@ -250,14 +279,16 @@ void main() {
       final version = int.parse(versionMatch!.group(1)!);
 
       // Count "from < N" migration blocks.
-      final migrations = RegExp(r'if \(from < (\d+)\)')
-          .allMatches(content)
-          .map((m) => int.parse(m.group(1)!))
-          .toList();
+      final migrations = RegExp(
+        r'if \(from < (\d+)\)',
+      ).allMatches(content).map((m) => int.parse(m.group(1)!)).toList();
 
       expect(migrations.isNotEmpty, isTrue);
-      expect(migrations.last, version,
-          reason: 'Last migration must match schema version');
+      expect(
+        migrations.last,
+        version,
+        reason: 'Last migration must match schema version',
+      );
     });
 
     test('RecurringSeries table exists in schema', () {
@@ -284,8 +315,11 @@ void main() {
       ];
 
       for (final table in requiredTables) {
-        expect(content.contains("'$table'"), isTrue,
-            reason: 'Export must include $table');
+        expect(
+          content.contains("'$table'"),
+          isTrue,
+          reason: 'Export must include $table',
+        );
       }
     });
   });

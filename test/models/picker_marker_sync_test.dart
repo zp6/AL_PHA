@@ -47,14 +47,18 @@ void main() {
   Future<(String boardId, List<BoardColumn> columns)> createBoard() async {
     final boardId = uuid.v4();
     final now = DateTime.now().toUtc();
-    await container.read(boardRepositoryProvider).create(Board(
-          id: boardId,
-          name: weekBoardName(DateTime(2026, 5, 11)),
-          type: BoardType.weekly,
-          weekStart: DateTime(2026, 5, 11),
-          createdAt: now,
-          updatedAt: now,
-        ));
+    await container
+        .read(boardRepositoryProvider)
+        .create(
+          Board(
+            id: boardId,
+            name: weekBoardName(DateTime(2026, 5, 11)),
+            type: BoardType.weekly,
+            weekStart: DateTime(2026, 5, 11),
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
     final cols = <BoardColumn>[];
     for (final def in weeklyColumnDefs()) {
       final col = BoardColumn(
@@ -117,13 +121,15 @@ void main() {
     final markerRepo = container.read(markerRepositoryProvider);
 
     final taskId = uuid.v4();
-    await taskRepo.create(Task(
-      id: taskId,
-      boardId: boardId,
-      title: 'Ship the thing',
-      position: 0,
-      createdAt: DateTime.now().toUtc(),
-    ));
+    await taskRepo.create(
+      Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'Ship the thing',
+        position: 0,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
     // Existing dot on Monday (position 0).
     final monCol = columns.firstWhere((c) => c.position == 0);
     await markerActions.setMarker(
@@ -138,27 +144,34 @@ void main() {
     await reconcileMarkers(boardId, taskId, false, columns, {0, 2});
 
     final wedCol = columns.firstWhere((c) => c.position == 2);
-    expect(await markerRepo.get(taskId, monCol.id), isNotNull,
-        reason: 'Existing Monday marker must survive');
-    expect(await markerRepo.get(taskId, wedCol.id), isNotNull,
-        reason: 'Newly ticked Wednesday must get a marker');
+    expect(
+      await markerRepo.get(taskId, monCol.id),
+      isNotNull,
+      reason: 'Existing Monday marker must survive',
+    );
+    expect(
+      await markerRepo.get(taskId, wedCol.id),
+      isNotNull,
+      reason: 'Newly ticked Wednesday must get a marker',
+    );
   });
 
-  test('un-ticking a day in the picker removes that day\'s marker',
-      () async {
+  test('un-ticking a day in the picker removes that day\'s marker', () async {
     final (boardId, columns) = await createBoard();
     final taskRepo = container.read(taskRepositoryProvider);
     final markerActions = container.read(markerActionsProvider);
     final markerRepo = container.read(markerRepositoryProvider);
 
     final taskId = uuid.v4();
-    await taskRepo.create(Task(
-      id: taskId,
-      boardId: boardId,
-      title: 'Edit homelab 3 video',
-      position: 0,
-      createdAt: DateTime.now().toUtc(),
-    ));
+    await taskRepo.create(
+      Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'Edit homelab 3 video',
+        position: 0,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
     // Existing dots on Mon and Fri.
     final monCol = columns.firstWhere((c) => c.position == 0);
     final friCol = columns.firstWhere((c) => c.position == 4);
@@ -175,8 +188,11 @@ void main() {
     await reconcileMarkers(boardId, taskId, false, columns, {0});
 
     expect(await markerRepo.get(taskId, monCol.id), isNotNull);
-    expect(await markerRepo.get(taskId, friCol.id), isNull,
-        reason: 'Un-ticked Friday marker must be removed');
+    expect(
+      await markerRepo.get(taskId, friCol.id),
+      isNull,
+      reason: 'Un-ticked Friday marker must be removed',
+    );
   });
 
   test('checkmark and other non-dot symbols are NOT cleared by '
@@ -190,13 +206,15 @@ void main() {
     final markerRepo = container.read(markerRepositoryProvider);
 
     final taskId = uuid.v4();
-    await taskRepo.create(Task(
-      id: taskId,
-      boardId: boardId,
-      title: 'Took meds',
-      position: 0,
-      createdAt: DateTime.now().toUtc(),
-    ));
+    await taskRepo.create(
+      Task(
+        id: taskId,
+        boardId: boardId,
+        title: 'Took meds',
+        position: 0,
+        createdAt: DateTime.now().toUtc(),
+      ),
+    );
     // A checkmark (done) — explicitly NOT a dot.
     final monCol = columns.firstWhere((c) => c.position == 0);
     await markerActions.setMarker(
@@ -210,7 +228,10 @@ void main() {
     await reconcileMarkers(boardId, taskId, false, columns, const {});
 
     final still = await markerRepo.get(taskId, monCol.id);
-    expect(still?.symbol, MarkerSymbol.x,
-        reason: 'A done/checkmark must not be cleared by the picker');
+    expect(
+      still?.symbol,
+      MarkerSymbol.x,
+      reason: 'A done/checkmark must not be cleared by the picker',
+    );
   });
 }

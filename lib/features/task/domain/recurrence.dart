@@ -71,13 +71,9 @@ String? buildRRule(
       // Multi-anchor: BYMONTHDAY=13,15 (deduped + sorted). Falls
       // back to a single anchorDate, then to nothing (the
       // materializer infers from createdAt).
-      final dates = <DateTime>[
-        ...?anchorDates,
-        ?anchorDate,
-      ];
+      final dates = <DateTime>[...?anchorDates, ?anchorDate];
       if (dates.isNotEmpty) {
-        final monthDays = (dates.map((d) => d.day).toSet().toList()
-          ..sort())
+        final monthDays = (dates.map((d) => d.day).toSet().toList()..sort())
             .join(',');
         parts.add('BYMONTHDAY=$monthDays');
       }
@@ -180,12 +176,7 @@ List<int> rruleByMonthDays(String? rrule) {
   if (rrule == null) return const [];
   final m = RegExp(r'BYMONTHDAY=([\d,]+)').firstMatch(rrule);
   if (m == null) return const [];
-  return m
-      .group(1)!
-      .split(',')
-      .map(int.tryParse)
-      .whereType<int>()
-      .toList();
+  return m.group(1)!.split(',').map(int.tryParse).whereType<int>().toList();
 }
 
 /// Parse the *first* `BYMONTHDAY` value from an RRULE. Returns
@@ -248,27 +239,25 @@ Set<int> scheduledDaysForWeek(
       // (e.g. 13,15). Try each across this week's month AND the
       // next so a week straddling a month boundary still matches.
       final monthDays = rruleByMonthDays(rrule);
-      final daysOfMonth =
-          monthDays.isNotEmpty ? monthDays : [sourceCreatedAt.day];
+      final daysOfMonth = monthDays.isNotEmpty
+          ? monthDays
+          : [sourceCreatedAt.day];
       final candidates = <DateTime?>[];
       for (final d in daysOfMonth) {
         candidates.add(
           _dateIfValid(targetWeekStart.year, targetWeekStart.month, d),
         );
         candidates.add(
-          _dateIfValid(
-              targetWeekStart.year, targetWeekStart.month + 1, d),
+          _dateIfValid(targetWeekStart.year, targetWeekStart.month + 1, d),
         );
       }
-      return _datesInWeek(
-        targetWeekStart, firstDay,
-        candidates: candidates,
-      );
+      return _datesInWeek(targetWeekStart, firstDay, candidates: candidates);
     case RecurrenceFrequency.yearly:
       final month = rruleByMonth(rrule) ?? sourceCreatedAt.month;
       final day = rruleByMonthDay(rrule) ?? sourceCreatedAt.day;
       return _datesInWeek(
-        targetWeekStart, firstDay,
+        targetWeekStart,
+        firstDay,
         candidates: [
           // A week can also straddle Dec/Jan, so try both years.
           _dateIfValid(targetWeekStart.year, month, day),
@@ -325,16 +314,16 @@ bool shouldRecurOnWeek(
     case RecurrenceFrequency.biweekly:
       final interval = rruleInterval(rrule);
       if (interval <= 1) return true;
-      final sourceWeekStart =
-          _startOfWeek(sourceCreatedAt, firstDay);
-      final daysDiff =
-          targetWeekStart.difference(sourceWeekStart).inDays.abs();
+      final sourceWeekStart = _startOfWeek(sourceCreatedAt, firstDay);
+      final daysDiff = targetWeekStart.difference(sourceWeekStart).inDays.abs();
       final weeksDiff = (daysDiff / 7).round();
       return weeksDiff % interval == 0;
     case RecurrenceFrequency.monthly:
     case RecurrenceFrequency.yearly:
       return scheduledDaysForWeek(
-        rrule, targetWeekStart, sourceCreatedAt,
+        rrule,
+        targetWeekStart,
+        sourceCreatedAt,
         firstDay: firstDay,
       ).isNotEmpty;
   }
@@ -376,7 +365,8 @@ String? resolveRecurrenceRuleForSave({
 }) {
   if (isEvent || recurrence != RecurrenceFrequency.none) {
     return buildRRule(
-      recurrence, scheduledDays,
+      recurrence,
+      scheduledDays,
       anchorDates: anchorDates,
       anchorDate: anchorDate,
     );

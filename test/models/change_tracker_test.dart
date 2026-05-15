@@ -40,23 +40,27 @@ void main() {
     final boardId = uuid.v4();
     final now = DateTime.now();
 
-    await boardRepo.create(Board(
-      id: boardId,
-      name: weekBoardName(weekStart),
-      type: BoardType.weekly,
-      weekStart: weekStart,
-      createdAt: now,
-      updatedAt: now,
-    ));
+    await boardRepo.create(
+      Board(
+        id: boardId,
+        name: weekBoardName(weekStart),
+        type: BoardType.weekly,
+        weekStart: weekStart,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
 
     for (final col in weeklyColumnDefs()) {
-      await colRepo.create(BoardColumn(
-        id: uuid.v4(),
-        boardId: boardId,
-        label: col.label,
-        position: col.position,
-        type: col.type,
-      ));
+      await colRepo.create(
+        BoardColumn(
+          id: uuid.v4(),
+          boardId: boardId,
+          label: col.label,
+          position: col.position,
+          type: col.type,
+        ),
+      );
     }
 
     return boardId;
@@ -102,8 +106,7 @@ void main() {
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(null);
 
-      final boardChanges =
-          changes.where((c) => c.table == 'boards').toList();
+      final boardChanges = changes.where((c) => c.table == 'boards').toList();
       expect(boardChanges.length, 1);
       expect(boardChanges.first.id, boardId);
     });
@@ -112,19 +115,20 @@ void main() {
       final boardId = await createBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
 
-      await taskRepo.create(Task(
-        id: uuid.v4(),
-        boardId: boardId,
-        title: 'Test task',
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await taskRepo.create(
+        Task(
+          id: uuid.v4(),
+          boardId: boardId,
+          title: 'Test task',
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(null);
 
-      final taskChanges =
-          changes.where((c) => c.table == 'tasks').toList();
+      final taskChanges = changes.where((c) => c.table == 'tasks').toList();
       expect(taskChanges.length, 1);
       expect(taskChanges.first.data['title'], 'Test task');
     });
@@ -138,37 +142,42 @@ void main() {
       // so that the sync point falls between create and update.
       // Drift stores DateTime as epoch seconds, so we need
       // at least 1 second of separation.
-      final pastTime = DateTime.now()
-          .subtract(const Duration(seconds: 10));
+      final pastTime = DateTime.now().subtract(const Duration(seconds: 10));
       await db.customStatement(
         'INSERT INTO tasks (id, board_id, title, description, '
         'state, priority, position, created_at, updated_at) '
         'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
-          taskId, boardId, 'Original', '', 'open', 0, 0,
+          taskId,
+          boardId,
+          'Original',
+          '',
+          'open',
+          0,
+          0,
           pastTime.millisecondsSinceEpoch ~/ 1000,
           pastTime.millisecondsSinceEpoch ~/ 1000,
         ],
       );
 
       // Sync time: 5 seconds ago (between past create and now).
-      final syncTime = DateTime.now()
-          .subtract(const Duration(seconds: 5));
+      final syncTime = DateTime.now().subtract(const Duration(seconds: 5));
 
       // Update sets updatedAt to DateTime.now() in the repo.
-      await taskRepo.update(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'Updated',
-        position: 0,
-        createdAt: pastTime,
-      ));
+      await taskRepo.update(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'Updated',
+          position: 0,
+          createdAt: pastTime,
+        ),
+      );
 
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(syncTime);
 
-      final taskChanges =
-          changes.where((c) => c.table == 'tasks').toList();
+      final taskChanges = changes.where((c) => c.table == 'tasks').toList();
       expect(taskChanges.length, 1);
       expect(taskChanges.first.data['title'], 'Updated');
     });
@@ -177,13 +186,15 @@ void main() {
       final boardId = await createBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
 
-      await taskRepo.create(Task(
-        id: uuid.v4(),
-        boardId: boardId,
-        title: 'Old task',
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await taskRepo.create(
+        Task(
+          id: uuid.v4(),
+          boardId: boardId,
+          title: 'Old task',
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       // Sync time = at least one full second AFTER the task's
       // create-time. Drift's stored timestamps are integer seconds
@@ -197,11 +208,14 @@ void main() {
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(syncTime);
 
-      final taskChanges =
-          changes.where((c) => c.table == 'tasks').toList();
-      expect(taskChanges, isEmpty,
-          reason: 'Task created strictly before sync time '
-              '(more than 1s earlier) should not appear');
+      final taskChanges = changes.where((c) => c.table == 'tasks').toList();
+      expect(
+        taskChanges,
+        isEmpty,
+        reason:
+            'Task created strictly before sync time '
+            '(more than 1s earlier) should not appear',
+      );
     });
 
     test('detects new markers', () async {
@@ -211,29 +225,32 @@ void main() {
       final colRepo = container.read(columnRepositoryProvider);
 
       final taskId = uuid.v4();
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'With marker',
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'With marker',
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       final cols = await colRepo.getByBoard(boardId);
-      await markerRepo.set(Marker(
-        id: uuid.v4(),
-        taskId: taskId,
-        columnId: cols.first.id,
-        boardId: boardId,
-        symbol: MarkerSymbol.dot,
-        updatedAt: DateTime.now(),
-      ));
+      await markerRepo.set(
+        Marker(
+          id: uuid.v4(),
+          taskId: taskId,
+          columnId: cols.first.id,
+          boardId: boardId,
+          symbol: MarkerSymbol.dot,
+          updatedAt: DateTime.now(),
+        ),
+      );
 
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(null);
 
-      final markerChanges =
-          changes.where((c) => c.table == 'markers').toList();
+      final markerChanges = changes.where((c) => c.table == 'markers').toList();
       expect(markerChanges.length, 1);
       expect(markerChanges.first.data['symbol'], 'dot');
     });
@@ -242,13 +259,15 @@ void main() {
       final boardId = await createBoard(DateTime(2026, 3, 30));
       final taskRepo = container.read(taskRepositoryProvider);
 
-      await taskRepo.create(Task(
-        id: uuid.v4(),
-        boardId: boardId,
-        title: 'Task',
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await taskRepo.create(
+        Task(
+          id: uuid.v4(),
+          boardId: boardId,
+          title: 'Task',
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(null);
@@ -260,10 +279,16 @@ void main() {
       final colIdx = tables.indexOf('board_columns');
       final taskIdx = tables.indexOf('tasks');
 
-      expect(boardIdx, lessThan(colIdx),
-          reason: 'Boards must come before board_columns');
-      expect(colIdx, lessThan(taskIdx),
-          reason: 'Board columns must come before tasks');
+      expect(
+        boardIdx,
+        lessThan(colIdx),
+        reason: 'Boards must come before board_columns',
+      );
+      expect(
+        colIdx,
+        lessThan(taskIdx),
+        reason: 'Board columns must come before tasks',
+      );
     });
 
     test('includes board columns when board is modified', () async {
@@ -272,10 +297,14 @@ void main() {
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(null);
 
-      final colChanges =
-          changes.where((c) => c.table == 'board_columns').toList();
-      expect(colChanges.length, 8,
-          reason: '7 day columns + 1 migration column');
+      final colChanges = changes
+          .where((c) => c.table == 'board_columns')
+          .toList();
+      expect(
+        colChanges.length,
+        8,
+        reason: '7 day columns + 1 migration column',
+      );
     });
 
     test('toJson produces server-compatible format', () async {
@@ -283,18 +312,19 @@ void main() {
       final taskRepo = container.read(taskRepositoryProvider);
       final taskId = uuid.v4();
 
-      await taskRepo.create(Task(
-        id: taskId,
-        boardId: boardId,
-        title: 'JSON test',
-        position: 0,
-        createdAt: DateTime.now(),
-      ));
+      await taskRepo.create(
+        Task(
+          id: taskId,
+          boardId: boardId,
+          title: 'JSON test',
+          position: 0,
+          createdAt: DateTime.now(),
+        ),
+      );
 
       final tracker = ChangeTracker(db);
       final changes = await tracker.getChangesSince(null);
-      final taskChange =
-          changes.firstWhere((c) => c.table == 'tasks');
+      final taskChange = changes.firstWhere((c) => c.table == 'tasks');
 
       final json = taskChange.toJson();
       expect(json['table'], 'tasks');

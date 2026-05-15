@@ -113,8 +113,7 @@ class RecurringSeriesTable extends Table {
   TextColumn get description => text().withDefault(const Constant(''))();
   IntColumn get priority => integer().withDefault(const Constant(0))();
   TextColumn get recurrenceRule => text()();
-  BoolColumn get isEvent =>
-      boolean().withDefault(const Constant(false))();
+  BoolColumn get isEvent => boolean().withDefault(const Constant(false))();
   TextColumn get scheduledTime => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
   // Bumped on every mutation (rename, recolor of tags, recurrence
@@ -127,8 +126,7 @@ class RecurringSeriesTable extends Table {
   // of {title, position}. Each materialized instance gets a fresh
   // copy with all items unchecked. Series-level edits (this/all
   // prompt) write back here so future instances pick up the change.
-  TextColumn get subtasksTemplate =>
-      text().withDefault(const Constant('[]'))();
+  TextColumn get subtasksTemplate => text().withDefault(const Constant('[]'))();
 
   @override
   String get tableName => 'recurring_series';
@@ -139,8 +137,7 @@ class RecurringSeriesTable extends Table {
 
 @DataClassName('SeriesTagRow')
 class SeriesTags extends Table {
-  TextColumn get seriesId =>
-      text().references(RecurringSeriesTable, #id)();
+  TextColumn get seriesId => text().references(RecurringSeriesTable, #id)();
   TextColumn get tagId => text().references(Tags, #id)();
   IntColumn get slot => integer()();
 
@@ -204,20 +201,22 @@ class DeletedRecords extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [
-  Boards,
-  BoardColumns,
-  Tasks,
-  Markers,
-  TaskNotes,
-  Subtasks,
-  Tags,
-  TaskTags,
-  RecurringSeriesTable,
-  SeriesTags,
-  SyncMeta,
-  DeletedRecords,
-])
+@DriftDatabase(
+  tables: [
+    Boards,
+    BoardColumns,
+    Tasks,
+    Markers,
+    TaskNotes,
+    Subtasks,
+    Tags,
+    TaskTags,
+    RecurringSeriesTable,
+    SeriesTags,
+    SyncMeta,
+    DeletedRecords,
+  ],
+)
 class PlanyrDatabase extends _$PlanyrDatabase {
   PlanyrDatabase() : super(_openConnection());
 
@@ -279,9 +278,7 @@ class PlanyrDatabase extends _$PlanyrDatabase {
       if (from < 8) {
         await migrator.createTable(recurringSeriesTable);
         await migrator.createTable(seriesTags);
-        await customStatement(
-          'ALTER TABLE tasks ADD COLUMN series_id TEXT',
-        );
+        await customStatement('ALTER TABLE tasks ADD COLUMN series_id TEXT');
         // Migrate existing recurring tasks to series.
         await _migrateRecurringToSeries();
       }
@@ -306,9 +303,7 @@ class PlanyrDatabase extends _$PlanyrDatabase {
         // Tags need updated_at so edits (rename, recolor) push.
         // Backfill = created_at so the next sync emits each tag
         // exactly once.
-        await customStatement(
-          'ALTER TABLE tags ADD COLUMN updated_at INTEGER',
-        );
+        await customStatement('ALTER TABLE tags ADD COLUMN updated_at INTEGER');
         await customStatement(
           'UPDATE tags SET updated_at = created_at '
           'WHERE updated_at IS NULL',
@@ -418,8 +413,7 @@ class PlanyrDatabase extends _$PlanyrDatabase {
 
     for (final entry in groups.entries) {
       final source = entry.value.first;
-      final seriesId =
-          'series_${source.read<String>('id').substring(0, 8)}';
+      final seriesId = 'series_${source.read<String>('id').substring(0, 8)}';
       final now = DateTime.now().millisecondsSinceEpoch;
 
       await customStatement(
@@ -441,10 +435,10 @@ class PlanyrDatabase extends _$PlanyrDatabase {
 
       // Link all tasks in the group to the series.
       for (final task in entry.value) {
-        await customStatement(
-          'UPDATE tasks SET series_id = ? WHERE id = ?',
-          [seriesId, task.read<String>('id')],
-        );
+        await customStatement('UPDATE tasks SET series_id = ? WHERE id = ?', [
+          seriesId,
+          task.read<String>('id'),
+        ]);
       }
 
       // Copy tags from source task to series.
@@ -456,11 +450,7 @@ class PlanyrDatabase extends _$PlanyrDatabase {
         await customStatement(
           'INSERT OR IGNORE INTO series_tags '
           '(series_id, tag_id, slot) VALUES (?, ?, ?)',
-          [
-            seriesId,
-            tt.read<String>('tag_id'),
-            tt.read<int>('slot'),
-          ],
+          [seriesId, tt.read<String>('tag_id'), tt.read<int>('slot')],
         );
       }
     }

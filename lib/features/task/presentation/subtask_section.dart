@@ -106,8 +106,7 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
 
   /// Loads the series template, applies [transform], persists.
   Future<void> _updateTemplate(
-    List<Map<String, dynamic>> Function(List<Map<String, dynamic>>)
-        transform,
+    List<Map<String, dynamic>> Function(List<Map<String, dynamic>>) transform,
   ) async {
     final seriesId = widget.seriesId;
     if (seriesId == null) return;
@@ -117,13 +116,11 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
     final List<dynamic> raw = series.subtasksTemplate.isEmpty
         ? const []
         : (jsonDecode(series.subtasksTemplate) as List<dynamic>);
-    final list = raw
-        .whereType<Map<String, dynamic>>()
-        .toList(growable: true);
+    final list = raw.whereType<Map<String, dynamic>>().toList(growable: true);
     final next = transform(list);
-    await seriesRepo.update(series.copyWith(
-      subtasksTemplate: jsonEncode(next),
-    ));
+    await seriesRepo.update(
+      series.copyWith(subtasksTemplate: jsonEncode(next)),
+    );
   }
 
   Future<void> _add(int currentLength) async {
@@ -132,14 +129,18 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
     final scope = await _seriesScope('Add');
     if (scope == null) return; // cancelled
     final now = DateTime.now().toUtc();
-    await ref.read(subtaskRepositoryProvider).create(Subtask(
-          id: _uuid.v4(),
-          taskId: widget.taskId,
-          title: title,
-          position: currentLength,
-          createdAt: now,
-          updatedAt: now,
-        ));
+    await ref
+        .read(subtaskRepositoryProvider)
+        .create(
+          Subtask(
+            id: _uuid.v4(),
+            taskId: widget.taskId,
+            title: title,
+            position: currentLength,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
     if (scope) {
       await _updateTemplate((list) {
         return [
@@ -169,12 +170,9 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
     if (trimmed.isEmpty || trimmed == s.title) return;
     final scope = await _seriesScope('Rename');
     if (scope == null) return;
-    await ref.read(subtaskRepositoryProvider).update(
-          s.copyWith(
-            title: trimmed,
-            updatedAt: DateTime.now().toUtc(),
-          ),
-        );
+    await ref
+        .read(subtaskRepositoryProvider)
+        .update(s.copyWith(title: trimmed, updatedAt: DateTime.now().toUtc()));
     if (scope) {
       await _updateTemplate((list) {
         return [
@@ -212,16 +210,13 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
     final item = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, item);
     final ids = reordered.map((s) => s.id).toList();
-    await ref
-        .read(subtaskRepositoryProvider)
-        .reorder(widget.taskId, ids);
+    await ref.read(subtaskRepositoryProvider).reorder(widget.taskId, ids);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final subtasksAsync =
-        ref.watch(subtasksByTaskProvider(widget.taskId));
+    final subtasksAsync = ref.watch(subtasksByTaskProvider(widget.taskId));
 
     return subtasksAsync.when(
       loading: () => const SizedBox.shrink(),
@@ -303,9 +298,7 @@ class _SubtaskSectionState extends ConsumerState<SubtaskSection> {
                 },
                 icon: const Icon(Icons.check, size: 18),
                 label: Text(
-                  widget.isEvent
-                      ? 'Mark event as done'
-                      : 'Mark task as done',
+                  widget.isEvent ? 'Mark event as done' : 'Mark task as done',
                 ),
               ),
             ),
@@ -384,9 +377,7 @@ class _SubtaskRowState extends State<_SubtaskRow> {
         children: [
           Checkbox(
             value: widget.subtask.done,
-            onChanged: widget.isLocked
-                ? null
-                : (_) => widget.onToggle(),
+            onChanged: widget.isLocked ? null : (_) => widget.onToggle(),
             visualDensity: VisualDensity.compact,
           ),
           Expanded(
@@ -414,8 +405,7 @@ class _SubtaskRowState extends State<_SubtaskRow> {
               icon: const Icon(Icons.close, size: 16),
               tooltip: 'Delete subtask',
               padding: EdgeInsets.zero,
-              constraints:
-                  const BoxConstraints(minWidth: 32, minHeight: 32),
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
               onPressed: widget.onDelete,
             ),
             ReorderableDragStartListener(

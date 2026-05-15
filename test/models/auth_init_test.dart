@@ -64,29 +64,25 @@ void main() {
   late ProviderContainer container;
 
   AuthTokens makeExpiredTokens() => AuthTokens(
-        accessToken: 'old-access',
-        idToken: 'old-id',
-        refreshToken: 'r',
-        expiresAt:
-            DateTime.now().toUtc().subtract(const Duration(hours: 2)),
-      );
+    accessToken: 'old-access',
+    idToken: 'old-id',
+    refreshToken: 'r',
+    expiresAt: DateTime.now().toUtc().subtract(const Duration(hours: 2)),
+  );
 
   AuthTokens makeFreshTokens() => AuthTokens(
-        accessToken: 'new-access',
-        idToken: 'new-id',
-        refreshToken: 'r',
-        expiresAt:
-            DateTime.now().toUtc().add(const Duration(hours: 1)),
-      );
+    accessToken: 'new-access',
+    idToken: 'new-id',
+    refreshToken: 'r',
+    expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+  );
 
   const persistedUser = AuthUser(userId: 'u1', email: 'a@b.com');
 
   setUp(() {
     fakeRepo = _FakeAuthRepository();
     container = ProviderContainer(
-      overrides: [
-        authRepositoryProvider.overrideWithValue(fakeRepo),
-      ],
+      overrides: [authRepositoryProvider.overrideWithValue(fakeRepo)],
     );
   });
 
@@ -105,13 +101,20 @@ void main() {
     // The actual bug: state.user used to come back null because
     // _tryRefresh read state.user before init had populated it.
     final s = container.read(authProvider);
-    expect(s.user, persistedUser,
-        reason: 'a successful refresh during init must keep '
-            'the persisted user in state — otherwise '
-            'isSignedIn returns false and the user is bounced '
-            'to the sign-in screen');
-    expect(s.tokens?.accessToken, 'new-access',
-        reason: 'tokens should be the refreshed set');
+    expect(
+      s.user,
+      persistedUser,
+      reason:
+          'a successful refresh during init must keep '
+          'the persisted user in state — otherwise '
+          'isSignedIn returns false and the user is bounced '
+          'to the sign-in screen',
+    );
+    expect(
+      s.tokens?.accessToken,
+      'new-access',
+      reason: 'tokens should be the refreshed set',
+    );
     expect(fakeRepo.refreshCallCount, 1);
   });
 
@@ -124,9 +127,13 @@ void main() {
     await container.read(authProvider.notifier).init();
 
     final s = container.read(authProvider);
-    expect(s.user, isNull,
-        reason: 'failed refresh must still sign out — '
-            'no half-signed-in state');
+    expect(
+      s.user,
+      isNull,
+      reason:
+          'failed refresh must still sign out — '
+          'no half-signed-in state',
+    );
     expect(s.tokens, isNull);
   });
 
@@ -139,8 +146,11 @@ void main() {
     final s = container.read(authProvider);
     expect(s.user, persistedUser);
     expect(s.tokens?.accessToken, 'new-access');
-    expect(fakeRepo.refreshCallCount, 0,
-        reason: 'no refresh needed when token is still valid');
+    expect(
+      fakeRepo.refreshCallCount,
+      0,
+      reason: 'no refresh needed when token is still valid',
+    );
   });
 
   test('init() with no persisted state leaves auth empty', () async {

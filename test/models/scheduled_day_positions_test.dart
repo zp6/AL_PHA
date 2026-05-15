@@ -20,21 +20,26 @@ import 'package:planyr/features/marker/domain/marker_symbol.dart';
 
 const _taskId = 't1';
 
-BoardColumn _col(String id, int position, ColumnType type) =>
-    BoardColumn(id: id, boardId: 'b1', label: id, position: position, type: type);
+BoardColumn _col(String id, int position, ColumnType type) => BoardColumn(
+  id: id,
+  boardId: 'b1',
+  label: id,
+  position: position,
+  type: type,
+);
 
 Marker _marker(String columnId, MarkerSymbol symbol) => Marker(
-      id: 'm-$columnId',
-      taskId: _taskId,
-      columnId: columnId,
-      boardId: 'b1',
-      symbol: symbol,
-      updatedAt: DateTime.utc(2026, 5, 15),
-    );
+  id: 'm-$columnId',
+  taskId: _taskId,
+  columnId: columnId,
+  boardId: 'b1',
+  symbol: symbol,
+  updatedAt: DateTime.utc(2026, 5, 15),
+);
 
 Map<String, Marker> _markerMap(Iterable<Marker> ms) => {
-      for (final m in ms) '${m.taskId}_${m.columnId}': m,
-    };
+  for (final m in ms) '${m.taskId}_${m.columnId}': m,
+};
 
 void main() {
   final mon = _col('mon', 0, ColumnType.date);
@@ -73,10 +78,14 @@ void main() {
           _marker('sat', MarkerSymbol.doneEarly),
         ]),
       );
-      expect(positions, isEmpty,
-          reason: '< markers are historical state of completion, '
-              'NOT future intent — the picker must not treat them '
-              'as scheduled days');
+      expect(
+        positions,
+        isEmpty,
+        reason:
+            '< markers are historical state of completion, '
+            'NOT future intent — the picker must not treat them '
+            'as scheduled days',
+      );
     });
 
     test('mixed: dot on Fri, < on Sat → picker shows Fri only', () {

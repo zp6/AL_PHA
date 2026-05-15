@@ -28,28 +28,27 @@ class TagRepository {
   Stream<List<Tag>> watchAll() {
     final query = _db.select(_db.tags)
       ..orderBy([(t) => OrderingTerm.asc(t.position)]);
-    return query
-        .watch()
-        .map((rows) => rows.map((r) => _rowToTag(r)).toList());
+    return query.watch().map((rows) => rows.map((r) => _rowToTag(r)).toList());
   }
 
   Future<Tag> create(Tag tag) async {
-    await _db.into(_db.tags).insert(
-      TagsCompanion.insert(
-        id: tag.id,
-        name: tag.name,
-        color: tag.color,
-        position: tag.position,
-        createdAt: tag.createdAt,
-        updatedAt: Value(DateTime.now().toUtc()),
-      ),
-    );
+    await _db
+        .into(_db.tags)
+        .insert(
+          TagsCompanion.insert(
+            id: tag.id,
+            name: tag.name,
+            color: tag.color,
+            position: tag.position,
+            createdAt: tag.createdAt,
+            updatedAt: Value(DateTime.now().toUtc()),
+          ),
+        );
     return tag;
   }
 
   Future<Tag> update(Tag tag) async {
-    await (_db.update(_db.tags)..where((t) => t.id.equals(tag.id)))
-        .write(
+    await (_db.update(_db.tags)..where((t) => t.id.equals(tag.id))).write(
       TagsCompanion(
         name: Value(tag.name),
         color: Value(tag.color),
@@ -64,19 +63,13 @@ class TagRepository {
     // Tombstone every task_tag assignment so the cloud cleans them
     // up too — otherwise other devices would have orphan task_tag
     // rows pointing at a deleted tag.
-    final assignments = await (_db.select(_db.taskTags)
-          ..where((tt) => tt.tagId.equals(id)))
-        .get();
+    final assignments = await (_db.select(
+      _db.taskTags,
+    )..where((tt) => tt.tagId.equals(id))).get();
     for (final tt in assignments) {
-      await _tombstones?.recordComposite(
-        'task_tags',
-        tt.taskId,
-        tt.tagId,
-      );
+      await _tombstones?.recordComposite('task_tags', tt.taskId, tt.tagId);
     }
-    await (_db.delete(_db.taskTags)
-          ..where((tt) => tt.tagId.equals(id)))
-        .go();
+    await (_db.delete(_db.taskTags)..where((tt) => tt.tagId.equals(id))).go();
     await (_db.delete(_db.tags)..where((t) => t.id.equals(id))).go();
     await _tombstones?.record('tags', id);
   }
@@ -85,11 +78,8 @@ class TagRepository {
     final now = DateTime.now().toUtc();
     await _db.transaction(() async {
       for (var i = 0; i < orderedIds.length; i++) {
-        await (_db.update(_db.tags)
-              ..where((t) => t.id.equals(orderedIds[i])))
-            .write(
-          TagsCompanion(position: Value(i), updatedAt: Value(now)),
-        );
+        await (_db.update(_db.tags)..where((t) => t.id.equals(orderedIds[i])))
+            .write(TagsCompanion(position: Value(i), updatedAt: Value(now)));
       }
     });
   }

@@ -29,34 +29,44 @@ void main() {
   });
 
   Future<void> seedBoardAndTask(String boardId, String taskId) async {
-    await container.read(boardRepositoryProvider).create(Board(
-          id: boardId,
-          name: 'b',
-          type: BoardType.weekly,
-          createdAt: DateTime.utc(2026, 5, 12),
-          updatedAt: DateTime.utc(2026, 5, 12),
-          weekStart: DateTime.utc(2026, 5, 11),
-        ));
-    await container.read(taskRepositoryProvider).create(Task(
-          id: taskId,
-          boardId: boardId,
-          title: 't',
-          position: 0,
-          createdAt: DateTime.utc(2026, 5, 12),
-        ));
+    await container
+        .read(boardRepositoryProvider)
+        .create(
+          Board(
+            id: boardId,
+            name: 'b',
+            type: BoardType.weekly,
+            createdAt: DateTime.utc(2026, 5, 12),
+            updatedAt: DateTime.utc(2026, 5, 12),
+            weekStart: DateTime.utc(2026, 5, 11),
+          ),
+        );
+    await container
+        .read(taskRepositoryProvider)
+        .create(
+          Task(
+            id: taskId,
+            boardId: boardId,
+            title: 't',
+            position: 0,
+            createdAt: DateTime.utc(2026, 5, 12),
+          ),
+        );
   }
 
   test('getUpdatedAt returns the row\'s current updated_at', () async {
     await seedBoardAndTask('b1', 't1');
     final repo = container.read(taskRepositoryProvider);
     final ts = await repo.getUpdatedAt('t1');
-    expect(ts, isNotNull,
-        reason: 'TaskRepository.create stamps updated_at = NOW()');
+    expect(
+      ts,
+      isNotNull,
+      reason: 'TaskRepository.create stamps updated_at = NOW()',
+    );
   });
 
   test('getUpdatedAt returns null for a non-existent task '
-      "(don't false-positive conflict detection on a deleted row)",
-      () async {
+      "(don't false-positive conflict detection on a deleted row)", () async {
     final repo = container.read(taskRepositoryProvider);
     final ts = await repo.getUpdatedAt('does-not-exist');
     expect(ts, isNull);
@@ -80,8 +90,12 @@ void main() {
 
     final after = await repo.getUpdatedAt('t1');
     expect(after, isNotNull);
-    expect(after!.isAfter(initial!), isTrue,
-        reason: 'update() must bump updated_at so the editor\'s '
-            'snapshot can detect concurrent writes (#86)');
+    expect(
+      after!.isAfter(initial!),
+      isTrue,
+      reason:
+          'update() must bump updated_at so the editor\'s '
+          'snapshot can detect concurrent writes (#86)',
+    );
   });
 }

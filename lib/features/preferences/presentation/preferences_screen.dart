@@ -27,22 +27,14 @@ class PreferencesScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedButton<String>(
               segments: const [
-                ButtonSegment(
-                  value: 'PatrickHand',
-                  label: Text('Handwritten'),
-                ),
-                ButtonSegment(
-                  value: '',
-                  label: Text('System'),
-                ),
+                ButtonSegment(value: 'PatrickHand', label: Text('Handwritten')),
+                ButtonSegment(value: '', label: Text('System')),
               ],
               selected: {prefs.fontFamily ?? ''},
               onSelectionChanged: (s) {
                 final v = s.first;
                 notifier.update(
-                  prefs.copyWith(
-                    fontFamily: v.isEmpty ? null : v,
-                  ),
+                  prefs.copyWith(fontFamily: v.isEmpty ? null : v),
                 );
               },
             ),
@@ -62,8 +54,8 @@ class PreferencesScreen extends ConsumerWidget {
                 ButtonSegment(value: 2, label: Text('Dark')),
               ],
               selected: {prefs.themeModeIndex},
-              onSelectionChanged: (s) => notifier
-                  .update(prefs.copyWith(themeModeIndex: s.first)),
+              onSelectionChanged: (s) =>
+                  notifier.update(prefs.copyWith(themeModeIndex: s.first)),
             ),
           ),
           const SizedBox(height: 16),
@@ -76,18 +68,12 @@ class PreferencesScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedButton<int>(
               segments: const [
-                ButtonSegment(
-                  value: DateTime.monday,
-                  label: Text('Monday'),
-                ),
-                ButtonSegment(
-                  value: DateTime.sunday,
-                  label: Text('Sunday'),
-                ),
+                ButtonSegment(value: DateTime.monday, label: Text('Monday')),
+                ButtonSegment(value: DateTime.sunday, label: Text('Sunday')),
               ],
               selected: {prefs.firstDayOfWeek},
-              onSelectionChanged: (s) => notifier
-                  .update(prefs.copyWith(firstDayOfWeek: s.first)),
+              onSelectionChanged: (s) =>
+                  notifier.update(prefs.copyWith(firstDayOfWeek: s.first)),
             ),
           ),
           const SizedBox(height: 4),
@@ -97,8 +83,7 @@ class PreferencesScreen extends ConsumerWidget {
               'Affects calendar overviews and new weekly boards. '
               'Existing boards keep their original column layout.',
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurface
-                    .withValues(alpha: 0.5),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
               ),
             ),
           ),
@@ -131,9 +116,9 @@ class _SectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         title,
-        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+        style: Theme.of(
+          context,
+        ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -151,10 +136,8 @@ class _TagManagementSection extends ConsumerWidget {
         padding: EdgeInsets.all(16),
         child: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, _) => Padding(
-        padding: const EdgeInsets.all(16),
-        child: Text('Error: $e'),
-      ),
+      error: (e, _) =>
+          Padding(padding: const EdgeInsets.all(16), child: Text('Error: $e')),
       data: (tags) => Column(
         children: [
           for (final tag in tags)
@@ -168,12 +151,8 @@ class _TagManagementSection extends ConsumerWidget {
                 icon: const Icon(Icons.delete_outline, size: 20),
                 onPressed: () => _confirmDelete(context, actions, tag),
               ),
-              onTap: () => _showTagDialog(
-                context,
-                actions,
-                tags.length,
-                existing: tag,
-              ),
+              onTap: () =>
+                  _showTagDialog(context, actions, tags.length, existing: tag),
             ),
           if (tags.length < TagActions.maxTags)
             ListTile(
@@ -189,11 +168,7 @@ class _TagManagementSection extends ConsumerWidget {
                 '${tags.length}/${TagActions.maxTags}',
                 style: theme.textTheme.bodySmall,
               ),
-              onTap: () => _showTagDialog(
-                context,
-                actions,
-                tags.length,
-              ),
+              onTap: () => _showTagDialog(context, actions, tags.length),
             ),
         ],
       ),
@@ -236,10 +211,8 @@ class _TagManagementSection extends ConsumerWidget {
     int currentCount, {
     Tag? existing,
   }) async {
-    final nameCtrl =
-        TextEditingController(text: existing?.name ?? '');
-    var selectedColor =
-        existing?.color ?? TagPalette.colors.first.value;
+    final nameCtrl = TextEditingController(text: existing?.name ?? '');
+    var selectedColor = existing?.color ?? TagPalette.colors.first.value;
 
     final result = await showDialog<bool>(
       context: context,
@@ -266,8 +239,7 @@ class _TagManagementSection extends ConsumerWidget {
                 children: TagPalette.colors.map((c) {
                   final isSelected = c.value == selectedColor;
                   return GestureDetector(
-                    onTap: () => setDialogState(
-                        () => selectedColor = c.value),
+                    onTap: () => setDialogState(() => selectedColor = c.value),
                     child: Container(
                       width: 32,
                       height: 32,
@@ -276,9 +248,7 @@ class _TagManagementSection extends ConsumerWidget {
                         shape: BoxShape.circle,
                         border: isSelected
                             ? Border.all(
-                                color: Theme.of(ctx)
-                                    .colorScheme
-                                    .onSurface,
+                                color: Theme.of(ctx).colorScheme.onSurface,
                                 width: 2.5,
                               )
                             : null,
@@ -377,8 +347,7 @@ class _AccountSection extends ConsumerWidget {
                   )
                 : IconButton(
                     icon: const Icon(Icons.sync),
-                    onPressed: () =>
-                        ref.read(syncProvider.notifier).syncNow(),
+                    onPressed: () => ref.read(syncProvider.notifier).syncNow(),
                   ),
           ),
           Padding(
@@ -386,10 +355,7 @@ class _AccountSection extends ConsumerWidget {
             child: SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: () => _confirmSignOut(
-                  context,
-                  authNotifier,
-                ),
+                onPressed: () => _confirmSignOut(context, authNotifier),
                 child: const Text('Sign Out'),
               ),
             ),
@@ -404,10 +370,7 @@ class _AccountSection extends ConsumerWidget {
                   foregroundColor: theme.colorScheme.error,
                   side: BorderSide(color: theme.colorScheme.error),
                 ),
-                onPressed: () => _confirmDeleteAccount(
-                  context,
-                  authNotifier,
-                ),
+                onPressed: () => _confirmDeleteAccount(context, authNotifier),
                 child: const Text('Delete Account'),
               ),
             ),
@@ -426,8 +389,7 @@ class _AccountSection extends ConsumerWidget {
           Text(
             'Sign in to enable cloud sync across devices.',
             style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurface
-                  .withValues(alpha: 0.5),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
             ),
           ),
           const SizedBox(height: 12),
@@ -456,10 +418,7 @@ class _AccountSection extends ConsumerWidget {
     return 'Synced ${diff.inHours}h ago';
   }
 
-  Future<void> _confirmSignOut(
-    BuildContext context,
-    Auth authNotifier,
-  ) async {
+  Future<void> _confirmSignOut(BuildContext context, Auth authNotifier) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -531,10 +490,7 @@ class _AccountSection extends ConsumerWidget {
     }
   }
 
-  Future<void> _showSignInDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _showSignInDialog(BuildContext context, WidgetRef ref) async {
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     String? error;
@@ -553,10 +509,7 @@ class _AccountSection extends ConsumerWidget {
             try {
               await ref
                   .read(authProvider.notifier)
-                  .signIn(
-                    emailCtrl.text.trim(),
-                    passCtrl.text,
-                  );
+                  .signIn(emailCtrl.text.trim(), passCtrl.text);
               if (ctx.mounted) Navigator.of(ctx).pop();
             } catch (e) {
               setDialogState(() {
@@ -606,9 +559,7 @@ class _AccountSection extends ConsumerWidget {
             ),
             actions: [
               TextButton(
-                onPressed: loading
-                    ? null
-                    : () => Navigator.of(ctx).pop(),
+                onPressed: loading ? null : () => Navigator.of(ctx).pop(),
                 child: const Text('Cancel'),
               ),
               FilledButton(
@@ -617,9 +568,7 @@ class _AccountSection extends ConsumerWidget {
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text('Sign In'),
               ),
@@ -630,10 +579,7 @@ class _AccountSection extends ConsumerWidget {
     );
   }
 
-  Future<void> _showSignUpDialog(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _showSignUpDialog(BuildContext context, WidgetRef ref) async {
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     final codeCtrl = TextEditingController();
@@ -679,10 +625,7 @@ class _AccountSection extends ConsumerWidget {
               try {
                 pendingEmail = await ref
                     .read(authProvider.notifier)
-                    .signUp(
-                      emailCtrl.text.trim(),
-                      passCtrl.text,
-                    );
+                    .signUp(emailCtrl.text.trim(), passCtrl.text);
                 setDialogState(() {
                   loading = false;
                   needsConfirmation = true;
@@ -731,9 +674,7 @@ class _AccountSection extends ConsumerWidget {
                 ),
                 actions: [
                   TextButton(
-                    onPressed: loading
-                        ? null
-                        : () => Navigator.of(ctx).pop(),
+                    onPressed: loading ? null : () => Navigator.of(ctx).pop(),
                     child: const Text('Cancel'),
                   ),
                   TextButton(
@@ -744,13 +685,9 @@ class _AccountSection extends ConsumerWidget {
                               await ref
                                   .read(authProvider.notifier)
                                   .resendCode(pendingEmail!);
-                              setDialogState(
-                                () => error = 'Code resent!',
-                              );
+                              setDialogState(() => error = 'Code resent!');
                             } catch (e) {
-                              setDialogState(
-                                () => error = e.toString(),
-                              );
+                              setDialogState(() => error = e.toString());
                             }
                           },
                     child: const Text('Resend'),
@@ -761,9 +698,7 @@ class _AccountSection extends ConsumerWidget {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Verify'),
                   ),
@@ -812,9 +747,7 @@ class _AccountSection extends ConsumerWidget {
               ),
               actions: [
                 TextButton(
-                  onPressed: loading
-                      ? null
-                      : () => Navigator.of(ctx).pop(),
+                  onPressed: loading ? null : () => Navigator.of(ctx).pop(),
                   child: const Text('Cancel'),
                 ),
                 FilledButton(
@@ -823,9 +756,7 @@ class _AccountSection extends ConsumerWidget {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Text('Create Account'),
                 ),

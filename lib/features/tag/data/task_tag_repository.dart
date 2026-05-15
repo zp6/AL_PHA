@@ -21,40 +21,39 @@ class TaskTagRepository {
 
   /// Returns the tags assigned to a task, ordered by slot (0-3).
   Future<List<Tag>> getTagsForTask(String taskId) async {
-    final query = _db.select(_db.taskTags).join([
-      innerJoin(_db.tags, _db.tags.id.equalsExp(_db.taskTags.tagId)),
-    ])
-      ..where(_db.taskTags.taskId.equals(taskId))
-      ..orderBy([OrderingTerm.asc(_db.taskTags.slot)]);
+    final query =
+        _db.select(_db.taskTags).join([
+            innerJoin(_db.tags, _db.tags.id.equalsExp(_db.taskTags.tagId)),
+          ])
+          ..where(_db.taskTags.taskId.equals(taskId))
+          ..orderBy([OrderingTerm.asc(_db.taskTags.slot)]);
     final rows = await query.get();
     return rows.map((row) => _rowToTag(row.readTable(_db.tags))).toList();
   }
 
   /// Watches the tags assigned to a task.
   Stream<List<Tag>> watchTagsForTask(String taskId) {
-    final query = _db.select(_db.taskTags).join([
-      innerJoin(_db.tags, _db.tags.id.equalsExp(_db.taskTags.tagId)),
-    ])
-      ..where(_db.taskTags.taskId.equals(taskId))
-      ..orderBy([OrderingTerm.asc(_db.taskTags.slot)]);
+    final query =
+        _db.select(_db.taskTags).join([
+            innerJoin(_db.tags, _db.tags.id.equalsExp(_db.taskTags.tagId)),
+          ])
+          ..where(_db.taskTags.taskId.equals(taskId))
+          ..orderBy([OrderingTerm.asc(_db.taskTags.slot)]);
     return query.watch().map(
-      (rows) =>
-          rows.map((row) => _rowToTag(row.readTable(_db.tags))).toList(),
+      (rows) => rows.map((row) => _rowToTag(row.readTable(_db.tags))).toList(),
     );
   }
 
   /// Returns tag assignments for all tasks on a board,
   /// keyed by task ID.
   Stream<Map<String, List<Tag>>> watchTagsByBoard(String boardId) {
-    final query = _db.select(_db.taskTags).join([
-      innerJoin(_db.tags, _db.tags.id.equalsExp(_db.taskTags.tagId)),
-      innerJoin(
-        _db.tasks,
-        _db.tasks.id.equalsExp(_db.taskTags.taskId),
-      ),
-    ])
-      ..where(_db.tasks.boardId.equals(boardId))
-      ..orderBy([OrderingTerm.asc(_db.taskTags.slot)]);
+    final query =
+        _db.select(_db.taskTags).join([
+            innerJoin(_db.tags, _db.tags.id.equalsExp(_db.taskTags.tagId)),
+            innerJoin(_db.tasks, _db.tasks.id.equalsExp(_db.taskTags.taskId)),
+          ])
+          ..where(_db.tasks.boardId.equals(boardId))
+          ..orderBy([OrderingTerm.asc(_db.taskTags.slot)]);
 
     return query.watch().map((rows) {
       final result = <String, List<Tag>>{};
@@ -81,29 +80,27 @@ class TaskTagRepository {
       final tombs = _tombstones;
       if (tombs != null) {
         final newSet = tagIds.toSet();
-        for (final old in await (_db.select(_db.taskTags)
-              ..where((tt) => tt.taskId.equals(taskId)))
-            .get()) {
+        for (final old in await (_db.select(
+          _db.taskTags,
+        )..where((tt) => tt.taskId.equals(taskId))).get()) {
           if (!newSet.contains(old.tagId)) {
-            await tombs.recordComposite(
-              'task_tags',
-              old.taskId,
-              old.tagId,
-            );
+            await tombs.recordComposite('task_tags', old.taskId, old.tagId);
           }
         }
       }
-      await (_db.delete(_db.taskTags)
-            ..where((tt) => tt.taskId.equals(taskId)))
-          .go();
+      await (_db.delete(
+        _db.taskTags,
+      )..where((tt) => tt.taskId.equals(taskId))).go();
       for (var i = 0; i < tagIds.length; i++) {
-        await _db.into(_db.taskTags).insert(
-          TaskTagsCompanion.insert(
-            taskId: taskId,
-            tagId: tagIds[i],
-            slot: i,
-          ),
-        );
+        await _db
+            .into(_db.taskTags)
+            .insert(
+              TaskTagsCompanion.insert(
+                taskId: taskId,
+                tagId: tagIds[i],
+                slot: i,
+              ),
+            );
       }
       await _touchTask(taskId);
     });
@@ -112,22 +109,23 @@ class TaskTagRepository {
   /// Bumps `tasks.updated_at` so the change-tracker's timestamp scan
   /// picks up the related junction-row changes.
   Future<void> _touchTask(String taskId) async {
-    await (_db.update(_db.tasks)..where((t) => t.id.equals(taskId)))
-        .write(TasksCompanion(updatedAt: Value(DateTime.now().toUtc())));
+    await (_db.update(_db.tasks)..where((t) => t.id.equals(taskId))).write(
+      TasksCompanion(updatedAt: Value(DateTime.now().toUtc())),
+    );
   }
 
   /// Removes all tag assignments for a task.
   Future<void> deleteByTask(String taskId) async {
     final tombs = _tombstones;
     if (tombs != null) {
-      for (final tt in await (_db.select(_db.taskTags)
-            ..where((tt) => tt.taskId.equals(taskId)))
-          .get()) {
+      for (final tt in await (_db.select(
+        _db.taskTags,
+      )..where((tt) => tt.taskId.equals(taskId))).get()) {
         await tombs.recordComposite('task_tags', tt.taskId, tt.tagId);
       }
     }
-    await (_db.delete(_db.taskTags)
-          ..where((tt) => tt.taskId.equals(taskId)))
-        .go();
+    await (_db.delete(
+      _db.taskTags,
+    )..where((tt) => tt.taskId.equals(taskId))).go();
   }
 }
