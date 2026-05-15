@@ -36,6 +36,34 @@ import 'package:planyr/features/task/providers/subtask_providers.dart';
 import 'package:planyr/features/task/providers/task_providers.dart';
 import 'package:planyr/shared/week_utils.dart';
 
+/// Returns the day-column positions to pre-populate the
+/// `Scheduled Days` picker with when opening a task's detail sheet.
+///
+/// Only `dot` and `event` markers count as "scheduled" — those are
+/// the markers that represent future intent to act. `<` (done-early),
+/// `>` (migrated forward), `/` (in-progress), and `x` (done) are
+/// state of past or in-flight action, NOT future intent — they used
+/// to be lit up in the picker too, which read as "the app thinks I
+/// scheduled this day" even after the user had completed or cleared
+/// the underlying work (#118).
+Set<int> scheduledDayPositionsFrom({
+  required String taskId,
+  required List<BoardColumn> columns,
+  required Map<String, Marker> markers,
+}) {
+  final positions = <int>{};
+  for (final col in columns) {
+    if (col.type != ColumnType.date) continue;
+    final marker = markers['${taskId}_${col.id}'];
+    if (marker == null) continue;
+    if (marker.symbol == MarkerSymbol.dot ||
+        marker.symbol == MarkerSymbol.event) {
+      positions.add(col.position);
+    }
+  }
+  return positions;
+}
+
 /// Convert a stored UTC "HH:mm" string to local time for display.
 String _utcTimeToLocal(String utcTime) {
   final parts = utcTime.split(':');
@@ -270,19 +298,17 @@ class _BoardGridBodyState extends ConsumerState<BoardGridBody>
   // ----------------------------------------------------------
 
   void _openTaskDetailSheet(Task task) {
-    // Collect which day-column positions have markers for this task.
+    // Seed for the "Scheduled Days" picker — see
+    // [scheduledDayPositionsFrom] for the filtering rule.
     final markersAsync = ref.read(markersByBoardProvider(widget.boardId));
     final allMarkers = markersAsync.valueOrNull ?? {};
     final columnsAsync = ref.read(columnListProvider(widget.boardId));
     final columns = columnsAsync.valueOrNull ?? [];
-    final markerPositions = <int>{};
-    for (final col in columns) {
-      if (col.type != ColumnType.date) continue;
-      final key = '${task.id}_${col.id}';
-      if (allMarkers.containsKey(key)) {
-        markerPositions.add(col.position);
-      }
-    }
+    final markerPositions = scheduledDayPositionsFrom(
+      taskId: task.id,
+      columns: columns,
+      markers: allMarkers,
+    );
 
     // Use watch data (already loaded) rather than read (may be loading).
     final allTags = ref.read(tagListProvider).valueOrNull ?? [];
