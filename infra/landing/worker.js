@@ -142,6 +142,7 @@ const PRIVACY_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>planyr — privacy policy</title>
   <meta name="description" content="What planyr collects, why, where it's stored, and how to ask for it back." />
+  <meta name="robots" content="noindex, nofollow" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet" />
@@ -272,6 +273,29 @@ export default {
         headers: {
           "content-type": "text/html; charset=UTF-8",
           "cache-control": "public, max-age=300",
+          // Crawlers that fetch the page anyway (link-followed) see
+          // X-Robots-Tag and stop indexing. Belt-and-suspenders with
+          // the robots.txt Disallow and the <meta robots> in HTML.
+          "x-robots-tag": "noindex, nofollow",
+          ...SECURITY_HEADERS,
+        },
+      });
+    }
+
+    if (url.pathname === "/robots.txt") {
+      // Privacy policy is reachable for app-store reviewers (who use
+      // their own user agents, not Googlebot) and for the in-app
+      // link from Settings. But it's not marketing content; no need
+      // for search engines to index it.
+      const body = [
+        "User-agent: *",
+        "Disallow: /privacy",
+        "",
+      ].join("\n");
+      return new Response(body, {
+        headers: {
+          "content-type": "text/plain; charset=UTF-8",
+          "cache-control": "public, max-age=3600",
           ...SECURITY_HEADERS,
         },
       });
